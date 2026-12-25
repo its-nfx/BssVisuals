@@ -28,30 +28,60 @@ func TestGeneralSettings(t *testing.T) {
 		Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},
 		Constraints: layout.Exact(image.Pt(1040, 620)),
 	}
-	s.update(gtx)
+	frame := func() {
+		ops.Reset()
+		s.update(gtx)
+		s.layout(gtx)
+	}
 	e := &s.miscUI
-	e.font[1].click.Click()
-	s.update(gtx)
+	frame()
+	if e.font.open || e.hud.open || e.accent.open {
+		t.Fatal("dropdowns must start closed")
+	}
+	if e.font.value != appearance.FontInter {
+		t.Fatalf("initial font = %q, want inter", e.font.value)
+	}
+	choose := func(dropdown *generalDropdown, index int) {
+		t.Helper()
+		if !dropdown.open {
+			dropdown.trigger.Click()
+			frame()
+		}
+		if !dropdown.open {
+			return
+		}
+		dropdown.options[index].click.Click()
+		frame()
+	}
+	choose(&e.font, 1)
 	if got := settings.Watermark().Font; got != "roboto" {
-		t.Fatalf("font after click = %q, want roboto", got)
+		t.Fatalf("font after selection = %q, want roboto", got)
 	}
-	e.hud[1].click.Click()
-	s.update(gtx)
+	if e.font.open {
+		t.Fatal("font dropdown stayed open after selection")
+	}
+	choose(&e.hud, 1)
 	if got := settings.Watermark(); !got.BSSStyle {
-		t.Fatalf("BSS style after click = %v, want true", got.BSSStyle)
+		t.Fatalf("BSS style after selection = %v, want true", got.BSSStyle)
 	}
+	if !e.accent.disabled {
+		t.Fatal("accent dropdown must be disabled in BSS Style")
+	}
+	choose(&e.accent, 1)
 	before := settings.Watermark().Accent
-	e.accent[1].click.Click()
-	s.update(gtx)
-	if got := settings.Watermark().Accent; got != before {
+	if got := settings.Watermark().Accent; got != before || e.accent.value == appearance.AccentMint {
 		t.Fatalf("accent changed while BSS Style enabled: %q", got)
 	}
-	e.hud[0].click.Click()
-	s.update(gtx)
-	e.accent[1].click.Click()
-	s.update(gtx)
+	choose(&e.hud, 0)
+	if settings.Watermark().BSSStyle {
+		t.Fatal("BSS style was not disabled")
+	}
+	choose(&e.accent, 1)
 	if got := settings.Watermark().Accent; got != appearance.AccentMint {
-		t.Fatalf("accent after click = %q, want mint", got)
+		t.Fatalf("accent after selection = %q, want mint", got)
+	}
+	if e.accent.value != appearance.AccentMint || e.font.value != "roboto" || e.hud.value != "color" {
+		t.Fatalf("dropdown labels = font %q hud %q accent %q", e.font.value, e.hud.value, e.accent.value)
 	}
 
 	settings.Close()

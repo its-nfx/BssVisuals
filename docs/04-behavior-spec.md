@@ -234,13 +234,14 @@
   по правилам фокуса.
 - Предпросмотр использует тот же выбранный стикер, что и HUD. Если стикер
   недоступен, оба показывают текстовую плашку. Шрифт Inter встроен в приложение.
-- В `Visuals → Misc → General` Gio (и `Visuals → General` WebUI) доступны
+- В `Visuals → Misc` Gio (и `Visuals → General` WebUI) доступны
   встроенные Inter, Roboto, Nunito, Space Grotesk, Cormorant Garamond и
   JetBrains Mono, а также системные Segoe UI и Arial. Выбор применяется к
-  WebUI и ватермарке.
-- В `Misc → General → HUD style` доступны `Color` и `BSS Style`. Стиль
+  WebUI и ватермарке. В Gio `Font`, `HUD style` и `Accent color` оформлены
+  выпадающими списками; заголовок страницы — только `Misc`, без подписи `General`.
+- В `Misc → HUD style` доступны `Color` и `BSS Style`. Стиль
   сохраняется в профиле. `BSS Style` использует светлое оформление ватермарки и
-  Buff Panel; WebUI остаётся тёмным. При `BSS Style` выбор акцентной темы
+  Buff Panel; WebUI остаётся тёмным. При `BSS Style` список акцентной темы
   недоступен.
 - Honey, Mint, Lilac, Sky, Rose и Peach меняют акцент WebUI, Watermark, кнопок
   `Misc → General` и цвет точки в режиме `Color`. Цвет обводки и свечения
