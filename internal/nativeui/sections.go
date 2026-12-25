@@ -35,8 +35,8 @@ type sectionLink struct {
 	hover     tween
 }
 
-func newSections() [5][]sectionLink {
-	return [5][]sectionLink{
+func newSections() [6][]sectionLink {
+	return [6][]sectionLink{
 		1: {
 			{id: "visuals/watermark", title: "Watermark", icon: newIcon(icons.ImagePhoto),
 				cards: []sectionCard{{"Content", []string{"Image", "Text", "Clock", "Session timer"}}, {"Appearance", []string{"Watermark visibility", "Image library"}}}},
@@ -58,8 +58,10 @@ func newSections() [5][]sectionLink {
 				cards: []sectionCard{{"Session", []string{"Honey gained", "Peak honey / second", "Elapsed"}}, {"Buff history", []string{"Scorching Star", "Red Boost", "Focus", "Precision"}}}},
 		},
 		3: {
-			{id: "config", title: "Profiles", icon: newIcon(icons.ActionAccountCircle), cards: []sectionCard{{"Saved profiles", []string{"Current profile", "Profile library"}}, {"Actions", []string{"Create", "Save", "Load"}}}},
 			{title: "General", icon: newIcon(icons.ActionSettings), cards: []sectionCard{{"Application", []string{"Appearance"}}, {"Preferences", []string{"General settings"}}}},
+		},
+		4: {
+			{id: "config", title: "Configs", icon: newIcon(icons.FileFolder), cards: []sectionCard{{"Profiles", []string{"New profile", "Import", "Export"}}, {"Actions", []string{"Load", "Save", "Rename", "Delete"}}}},
 		},
 	}
 }

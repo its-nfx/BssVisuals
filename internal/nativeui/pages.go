@@ -27,6 +27,9 @@ func (s *shell) pageFor(gtx layout.Context, index, section int, interactive bool
 		if s.sections[index][section].id == "visuals/general" {
 			return s.miscPage(gtx, interactive)
 		}
+		if s.sections[index][section].id == "config" {
+			return s.configsPage(gtx, interactive)
+		}
 		return s.sectionPreview(gtx, &s.sections[index][section])
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

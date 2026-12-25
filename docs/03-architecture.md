@@ -84,9 +84,15 @@ Properties, переключатели и нативный предпросмо�
 `Properties` показывается `No enabled overlays`. Перетаскивание, поля X/Y и
 слайдеры фиксируют изменения при отпускании, Enter или потере фокуса.
 `internal/nativeui/general.go` реализует `Visuals → Misc` Gio (бывший
-`Visuals → General` WebUI): выбор шрифта, `HUD style` и акцентной темы. Выбор
-сохраняется через `PUT /api/watermark`; при `BSS Style` выбор акцента
-недоступен.
+`Visuals → General` WebUI): выпадающие списки шрифта, `HUD style` и акцентной
+темы. Выбор сохраняется через `PUT /api/watermark`; при `BSS Style` список
+акцента недоступен.
+`internal/nativeui/configs.go` реализует вкладку `Configs` Gio: профили
+`.bssv`, активный профиль, поиск, создание, загрузку, сохранение,
+переименование, удаление и импорт/экспорт через системные диалоги
+`internal/winapi/file_dialog_windows.go`. Метаданные и содержимое профилей
+предоставляют `GET /api/profiles/info`, `GET /api/profiles/export` и
+`POST /api/profiles/import` в `internal/webui/profiles.go`.
 | `internal/crafting` | Встроенные рецепты, иконки и рекурсивный расчёт материалов |
 | `internal/inventoryscan` | Захват видимого окна Roblox и распознавание материалов каталога |
 | `internal/appearance` | Настройки ватермарки/Buff Panel, размеры, темы, шрифты, координаты и защищённые зоны |

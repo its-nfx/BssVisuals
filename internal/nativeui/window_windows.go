@@ -86,6 +86,19 @@ func (w *Window) run(window *app.Window) {
 		w.mu.Unlock()
 		return winapi.ChooseImageFile(hwnd)
 	}
+	ui.configsUI.chooseImport = func() (string, error) {
+		w.mu.Lock()
+		hwnd := w.hwnd
+		w.mu.Unlock()
+		return winapi.ChooseProfileFile(hwnd, false, "")
+	}
+	ui.configsUI.chooseExport = func(name string) (string, error) {
+		w.mu.Lock()
+		hwnd := w.hwnd
+		w.mu.Unlock()
+		return winapi.ChooseProfileFile(hwnd, true, name)
+	}
+	ui.configsUI.invalidate = window.Invalidate
 	var ops op.Ops
 	for {
 		switch event := window.Event().(type) {

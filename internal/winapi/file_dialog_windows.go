@@ -32,6 +32,44 @@ type openFileName struct {
 	ReservedValue, FlagsEx       uint32
 }
 
+// ChooseProfileFile открывает диалог выбора .bssv для импорта или экспорта.
+// Пустая строка без ошибки означает, что пользователь закрыл диалог.
+func ChooseProfileFile(owner uintptr, save bool, defaultName string) (string, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	filter := append(syscall.StringToUTF16("BSS Visuals profiles (*.bssv)"), syscall.StringToUTF16("*.bssv")...)
+	filter = append(filter, 0)
+	file := make([]uint16, 32768)
+	if save && defaultName != "" {
+		copy(file, syscall.StringToUTF16(defaultName))
+	}
+	extension := syscall.StringToUTF16("bssv")
+	titleText := "Import profile"
+	flags := uint32(0x80000 | 0x1000 | 0x800 | 0x8)
+	if save {
+		titleText = "Export profile"
+		flags = 0x80000 | 0x800 | 0x2 | 0x4
+	}
+	title := syscall.StringToUTF16(titleText)
+	request := openFileName{
+		Owner: owner, Filter: &filter[0], FilterIndex: 1, File: &file[0], MaxFile: uint32(len(file)),
+		Title: &title[0], Flags: flags, DefaultExtension: &extension[0],
+	}
+	request.Size = uint32(unsafe.Sizeof(request))
+	procedure := commonDialog.NewProc("GetOpenFileNameW")
+	if save {
+		procedure = commonDialog.NewProc("GetSaveFileNameW")
+	}
+	result, _, _ := procedure.Call(uintptr(unsafe.Pointer(&request)))
+	if result != 0 {
+		return syscall.UTF16ToString(file), nil
+	}
+	if code, _, _ := commonDialog.NewProc("CommDlgExtendedError").Call(); code != 0 {
+		return "", fmt.Errorf("Could not open profile dialog (%x)", code)
+	}
+	return "", nil
+}
+
 func ChooseImageFile(owner uintptr) (string, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()

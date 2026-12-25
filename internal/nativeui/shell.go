@@ -33,8 +33,9 @@ var black = struct {
 
 const (
 	navTextSize    = unit.Sp(14)
-	navIconSize    = unit.Dp(18)
+	navIconSize    = unit.Dp(17)
 	navPaddingY    = unit.Dp(10)
+	navTabGap      = unit.Dp(2)
 	headerHeight   = unit.Dp(66)
 	nativeMinWidth = unit.Dp(900)
 )
@@ -62,10 +63,11 @@ type shell struct {
 	buffUI                     buffPanelEditor
 	hudUI                      hudEditor
 	miscUI                     generalEditor
-	sections                   [5][]sectionLink
-	sectionSelection           [5]int
+	configsUI                  configsEditor
+	sections                   [6][]sectionLink
+	sectionSelection           [6]int
 	sectionSidebarPixels       int
-	sectionIndicator           [5]tween
+	sectionIndicator           [6]tween
 	avatar                     *widget.Icon
 	minus                      *widget.Icon
 	cross                      *widget.Icon
@@ -103,6 +105,7 @@ func newShell(logo []byte) *shell {
 			{name: "Visuals", icon: newIcon(icons.ActionVisibility)},
 			{name: "Tools", icon: newIcon(icons.ActionBuild)},
 			{name: "Settings", icon: newIcon(icons.ActionSettings)},
+			{name: "Configs", icon: newIcon(icons.FileFolder)},
 			{name: "Misc", icon: newIcon(icons.NavigationMoreHoriz)},
 		},
 		avatar: newIcon(icons.SocialPersonOutline), minus: newIcon(icons.ContentRemove),
@@ -113,6 +116,7 @@ func newShell(logo []byte) *shell {
 		watermarkUI: newWatermarkEditor(),
 		hudUI:       newHUDEditor(),
 		miscUI:      newGeneralEditor(),
+		configsUI:   newConfigsEditor(),
 		sections:    newSections(),
 	}
 	s.setFont(defaultFontChoice())
@@ -158,6 +162,13 @@ func (s *shell) update(gtx layout.Context) system.Action {
 	}
 	if s.selected == 1 && s.sections[1][s.sectionSelection[1]].id == "visuals/general" {
 		s.updateMiscPage(gtx)
+	} else {
+		s.miscUI.closeDropdowns()
+	}
+	if s.selected == 4 && s.sections[4][s.sectionSelection[4]].id == "config" {
+		s.updateConfigs(gtx)
+	} else {
+		s.leaveConfigs(gtx)
 	}
 	if s.minimize.Clicked(gtx) {
 		return system.ActionMinimize
@@ -284,11 +295,11 @@ func (s *shell) headerDivider(gtx layout.Context) layout.Dimensions {
 
 func (s *shell) navContent(gtx layout.Context, index int, fg color.NRGBA) layout.Dimensions {
 	tab := &s.tabs[index]
-	return layout.Inset{Top: navPaddingY, Bottom: navPaddingY, Left: 11, Right: 11}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	return layout.Inset{Top: navPaddingY, Bottom: navPaddingY, Left: 7, Right: 7}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return fixedIcon(gtx, tab.icon, navIconSize, fg)
-			}), gap(6),
+			}), gap(5),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return s.label(gtx, tab.name, navTextSize, s.navWeight, fg)
 			}),
@@ -310,7 +321,7 @@ func (s *shell) navigation(gtx layout.Context) layout.Dimensions {
 		dims := s.navContent(gtx, i, black.text)
 		call := record.Stop()
 		if i > 0 {
-			size.X += gtx.Dp(3)
+			size.X += gtx.Dp(navTabGap)
 		}
 		items[i] = item{rect: image.Rectangle{Min: image.Pt(size.X, 0), Max: image.Pt(size.X+dims.Size.X, dims.Size.Y)}, normal: call}
 		size.X += dims.Size.X
