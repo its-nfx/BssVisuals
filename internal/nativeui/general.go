@@ -162,6 +162,10 @@ func (s *shell) updateMiscPage(gtx layout.Context) {
 	e.syncState(updated)
 }
 
+func (e *generalEditor) closeDropdowns() {
+	e.font.open, e.hud.open, e.accent.open = false, false, false
+}
+
 func (s *shell) syncGeneralDropdowns(gtx layout.Context) {
 	e := &s.miscUI
 	e.syncState(s.watermarkUI.state)
