@@ -695,21 +695,17 @@ func (s *shell) configsTableHeader(gtx layout.Context) layout.Dimensions {
 	gtx.Constraints = layout.Exact(size)
 	return layout.Inset{Left: 14, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			layout.Flexed(1.35, func(gtx layout.Context) layout.Dimensions {
 				return s.label(gtx, "Name ↓", 12, font.SemiBold, black.text)
 			}),
-			layout.Flexed(1, layout.Spacer{}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.X = gtx.Dp(164)
+			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return s.label(gtx, "Modified", 12, font.SemiBold, black.text)
 			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.X = gtx.Dp(88)
+			layout.Flexed(0.9, func(gtx layout.Context) layout.Dimensions {
 				return s.label(gtx, "Size", 12, font.SemiBold, black.text)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				size := image.Pt(gtx.Dp(66), 1)
-				return layout.Dimensions{Size: size}
+				return layout.Dimensions{Size: image.Pt(gtx.Dp(66), 1)}
 			}))
 	})
 }
@@ -727,11 +723,11 @@ func (s *shell) configsTableRow(gtx layout.Context, index int) layout.Dimensions
 	gtx.Constraints = layout.Exact(size)
 	return layout.Inset{Left: 14, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return fixedIcon(gtx, newIcon(icons.ActionDescription), 18, black.muted)
-			}), gap(10),
-			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			layout.Flexed(1.35, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return fixedIcon(gtx, newIcon(icons.ActionDescription), 18, black.muted)
+					}), gap(10),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.W.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 							gtx.Constraints.Min.Y = 0
@@ -749,12 +745,10 @@ func (s *shell) configsTableRow(gtx layout.Context, index int) layout.Dimensions
 							}))
 					}))
 			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.X = gtx.Dp(164)
+			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return s.label(gtx, formatProfileTime(row.profile.Modified), 12, font.Normal, black.muted)
 			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.X = gtx.Dp(88)
+			layout.Flexed(0.9, func(gtx layout.Context) layout.Dimensions {
 				return s.label(gtx, formatProfileSize(row.profile.Size), 12, font.Normal, black.muted)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
