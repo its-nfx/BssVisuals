@@ -1,11 +1,13 @@
 package webui
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -30,6 +32,130 @@ func (s *Session) registerProfiles(mux *http.ServeMux, updates chan<- struct{}, 
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(names)
+	})
+	mux.HandleFunc("GET /api/profiles/info", func(w http.ResponseWriter, r *http.Request) {
+		if s.configDir == "" {
+			http.Error(w, "Profiles folder is unavailable.", http.StatusServiceUnavailable)
+			return
+		}
+		files, err := os.ReadDir(folder)
+		if err != nil {
+			http.Error(w, "Could not read the profiles folder.", http.StatusInternalServerError)
+			return
+		}
+		s.mu.Lock()
+		active := s.activeProfile
+		s.mu.Unlock()
+		type profileInfo struct {
+			Name     string `json:"name"`
+			Modified int64  `json:"modified"`
+			Size     int64  `json:"size"`
+			Active   bool   `json:"active"`
+		}
+		infos := []profileInfo{}
+		for _, file := range files {
+			if !file.Type().IsRegular() || !validProfileName(file.Name()) {
+				continue
+			}
+			info, err := file.Info()
+			if err != nil {
+				continue
+			}
+			infos = append(infos, profileInfo{
+				Name: file.Name(), Modified: info.ModTime().UnixMilli(), Size: info.Size(),
+				Active: strings.EqualFold(file.Name(), active),
+			})
+		}
+		slices.SortFunc(infos, func(a, b profileInfo) int {
+			if a.Active != b.Active {
+				if a.Active {
+					return -1
+				}
+				return 1
+			}
+			if a.Modified != b.Modified {
+				if a.Modified > b.Modified {
+					return -1
+				}
+				return 1
+			}
+			return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		})
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(infos)
+	})
+	mux.HandleFunc("GET /api/profiles/export", func(w http.ResponseWriter, r *http.Request) {
+		if s.configDir == "" {
+			http.Error(w, "Profiles folder is unavailable.", http.StatusServiceUnavailable)
+			return
+		}
+		name := r.URL.Query().Get("name")
+		path := s.currentPath()
+		if name != "" {
+			if !validProfileName(name) {
+				http.Error(w, "Choose a valid BSSV profile name.", http.StatusBadRequest)
+				return
+			}
+			path = filepath.Join(folder, name)
+		} else {
+			name = currentConfigName
+		}
+		s.mu.Lock()
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Size() > 64<<10 {
+			s.mu.Unlock()
+			http.Error(w, "Profile file is missing or invalid.", http.StatusNotFound)
+			return
+		}
+		data, err := os.ReadFile(path)
+		s.mu.Unlock()
+		if err != nil {
+			http.Error(w, "Could not read the profile.", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+		w.Write(data)
+	})
+	mux.HandleFunc("POST /api/profiles/import", func(w http.ResponseWriter, r *http.Request) {
+		if s.configDir == "" {
+			http.Error(w, "Profiles folder is unavailable.", http.StatusServiceUnavailable)
+			return
+		}
+		var request struct {
+			Name string `json:"name"`
+			Data string `json:"data"`
+		}
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF || !validProfileName(request.Name) {
+			http.Error(w, "Choose a valid BSSV profile name.", http.StatusBadRequest)
+			return
+		}
+		data, err := base64.StdEncoding.DecodeString(request.Data)
+		if err != nil || len(data) > 64<<10 {
+			http.Error(w, "Profile file is missing or invalid.", http.StatusBadRequest)
+			return
+		}
+		if _, err := decodeConfig(data); err != nil {
+			http.Error(w, "This file is not a supported BSS Visuals profile.", http.StatusBadRequest)
+			return
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		path := filepath.Join(folder, request.Name)
+		if _, err := os.Lstat(path); err == nil {
+			http.Error(w, "A profile with this name already exists.", http.StatusConflict)
+			return
+		} else if !os.IsNotExist(err) {
+			writeConfigError(w, err)
+			return
+		}
+		if err := writeConfigFile(path, data); err != nil {
+			writeConfigError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("POST /api/profiles/open", func(w http.ResponseWriter, r *http.Request) {
 		if s.configDir == "" || openFolder == nil {
