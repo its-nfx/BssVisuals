@@ -34,7 +34,7 @@ func TestConfigColumnsMeasureTextAtNaturalHeight(t *testing.T) {
 
 func TestConfigsTabOrder(t *testing.T) {
 	s := newShell(nil)
-	want := []string{"Overview", "Visuals", "Tools", "Settings", "Configs", "Misc"}
+	want := []string{"Overview", "Visuals", "Tools", "Configs", "Misc"}
 	if len(s.tabs) != len(want) {
 		t.Fatalf("tabs = %d, want %d", len(s.tabs), len(want))
 	}
@@ -43,8 +43,8 @@ func TestConfigsTabOrder(t *testing.T) {
 			t.Fatalf("tab %d = %q, want %q", i, s.tabs[i].name, name)
 		}
 	}
-	if len(s.sections[4]) != 1 || s.sections[4][0].id != "config" || s.sections[4][0].title != "Configs" {
-		t.Fatalf("Configs sections = %+v", s.sections[4])
+	if len(s.sections[3]) != 1 || s.sections[3][0].id != "config" || s.sections[3][0].title != "Configs" {
+		t.Fatalf("Configs sections = %+v", s.sections[3])
 	}
 }
 
@@ -57,7 +57,7 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 	defer settings.Close()
 	s := newShell(nil)
 	s.watermarkUI.connection = WatermarkConnection{Read: settings.Watermark, URL: settings.URL()}
-	s.selectTab(4)
+	s.selectTab(3)
 	var ops op.Ops
 	gtx := layout.Context{
 		Ops: &ops, Now: time.Unix(100, 0),
@@ -223,7 +223,7 @@ func TestConfigsImportExport(t *testing.T) {
 
 	s := newShell(nil)
 	s.watermarkUI.connection = WatermarkConnection{Read: settings.Watermark, URL: settings.URL()}
-	s.selectTab(4)
+	s.selectTab(3)
 	var ops op.Ops
 	gtx := layout.Context{
 		Ops: &ops, Now: time.Unix(100, 0),

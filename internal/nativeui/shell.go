@@ -65,10 +65,10 @@ type shell struct {
 	miscUI                     generalEditor
 	configsUI                  configsEditor
 	craftUI                    craftEditor
-	sections                   [6][]sectionLink
-	sectionSelection           [6]int
+	sections                   [5][]sectionLink
+	sectionSelection           [5]int
 	sectionSidebarPixels       int
-	sectionIndicator           [6]tween
+	sectionIndicator           [5]tween
 	avatar                     *widget.Icon
 	minus                      *widget.Icon
 	cross                      *widget.Icon
@@ -106,7 +106,6 @@ func newShell(logo []byte) *shell {
 			{name: "Overview", icon: newIcon(icons.ActionDashboard)},
 			{name: "Visuals", icon: newIcon(icons.ActionVisibility)},
 			{name: "Tools", icon: newIcon(icons.ActionBuild)},
-			{name: "Settings", icon: newIcon(icons.ActionSettings)},
 			{name: "Configs", icon: newIcon(icons.FileFolder)},
 			{name: "Misc", icon: newIcon(icons.NavigationMoreHoriz)},
 		},
@@ -172,7 +171,7 @@ func (s *shell) update(gtx layout.Context) system.Action {
 	} else {
 		s.miscUI.closeDropdowns()
 	}
-	if s.selected == 4 && s.sections[4][s.sectionSelection[4]].id == "config" {
+	if s.selected == 3 && s.sections[3][s.sectionSelection[3]].id == "config" {
 		s.updateConfigs(gtx)
 	} else {
 		s.leaveConfigs(gtx)

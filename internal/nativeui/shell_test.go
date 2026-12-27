@@ -100,7 +100,7 @@ func TestSectionNavigation(t *testing.T) {
 	}
 	s.selectTab(3)
 	if s.sectionSelection[3] != len(s.sections[3])-1 {
-		t.Fatal("Settings did not remember its last section")
+		t.Fatal("Configs did not remember its last section")
 	}
 }
 

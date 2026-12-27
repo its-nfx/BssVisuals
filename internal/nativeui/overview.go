@@ -90,7 +90,7 @@ func newOverviewState() overviewState {
 			{id: "visuals/hud", title: "HUD Editor", description: "Position, size and opacity", tab: 1, icon: newIcon(icons.ActionSettingsOverscan)},
 			{id: "tools/crafting", title: "Crafting Calculator", description: "Recipes and inventory", tab: 2, icon: newIcon(icons.ActionBuild)},
 			{id: "visuals/general", title: "Visuals Misc", description: "Appearance settings", tab: 1, icon: newIcon(icons.ActionSettings)},
-			{id: "config", title: "Configs", description: "Saved configurations", tab: 4, icon: newIcon(icons.FileFolder)},
+			{id: "config", title: "Configs", description: "Saved configurations", tab: 3, icon: newIcon(icons.FileFolder)},
 		},
 		updates: []updateEntry{
 			{title: "Native UI", description: "A new settings window with animated navigation and a live Debug Panel.", icon: newIcon(icons.ActionDashboard), color: rgb(0x465b86)},
