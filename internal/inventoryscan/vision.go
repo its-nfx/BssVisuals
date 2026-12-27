@@ -44,6 +44,8 @@ func rgb(im *image.RGBA, x, y int) (int, int, int) {
 
 func locatePanel(im *image.RGBA, t templates) (panel, bool) {
 	var best panel
+	// Полупрозрачное яйцо может сливаться с фоном. Перед кликом
+	// дополнительно проверяется подсказка Inventory.
 	bestScore := .13
 	for step := 11; step <= 40; step++ {
 		p := panel{scale: float64(step) / 20}
@@ -51,7 +53,7 @@ func locatePanel(im *image.RGBA, t templates) (panel, bool) {
 			for p.y = 35; p.y < min(335, im.Bounds().Dy()-int(135*p.scale)); p.y += 2 {
 				center := p.point(32, 29)
 				r, g, b := rgb(im, center.X, center.Y)
-				if min(r, g, b) < 198 {
+				if min(r, g, b) < 184 {
 					continue
 				}
 				mismatches := 0
@@ -59,7 +61,7 @@ func locatePanel(im *image.RGBA, t templates) (panel, bool) {
 					for x, white := range row {
 						q := p.point(x*2+3, y*2)
 						r, g, b := rgb(im, q.X, q.Y)
-						light := min(r, g, b) >= 205 && max(r, g, b)-min(r, g, b) < 48
+						light := min(r, g, b) >= 184 && max(r, g, b)-min(r, g, b) < 60
 						if light != (white == 1) {
 							mismatches++
 						}
@@ -76,12 +78,12 @@ func locatePanel(im *image.RGBA, t templates) (panel, bool) {
 }
 
 func (p panel) open(im *image.RGBA) bool {
-	return p.hasHeader(im) || p.hasList(im)
+	return p.hasHeader(im) || p.hasList(im) || p.hasGrid(im)
 }
 
 func (p panel) hasHeader(im *image.RGBA) bool {
 	yellow, green := 0, 0
-	for y := 82; y <= 110; y += 4 {
+	for y := 120; y <= 148; y += 4 {
 		for x := 38; x <= 277; x += 5 {
 			q := p.point(x, y)
 			r, g, b := rgb(im, q.X, q.Y)
@@ -102,42 +104,77 @@ func locateOpenPanel(im *image.RGBA) (panel, bool) {
 	scales := []float64{1, .9, 1.1, .8, 1.2, .7, 1.3, .6, 1.4, 1.5, 1.65, 1.8, 2}
 	for _, scale := range scales {
 		p := panel{scale: scale}
-		for p.x = 0; p.x <= 14; p.x += 3 {
-			for p.y = 35; p.y < min(335, im.Bounds().Dy()-int(217*scale)); p.y += 3 {
-				q := p.point(120, 94)
-				r, g, b := rgb(im, q.X, q.Y)
-				if r <= 155 || g <= 135 || r < b+54 || g < b+44 {
-					continue
-				}
-				if p.hasHeader(im) && p.hasList(im) {
-					return p.alignList(im), true
-				}
+		for p.y = 35; p.y < min(335, im.Bounds().Dy()-int(217*scale)); p.y++ {
+			q := p.point(70, 118)
+			r, g, b := rgb(im, q.X, q.Y)
+			if abs(r-223)+abs(g-210)+abs(b-69) > 24 {
+				continue
+			}
+			if _, ok := p.gridState(im); ok {
+				return p, true
 			}
 		}
 	}
 	return panel{}, false
 }
 
-func (p panel) alignList(im *image.RGBA) panel {
-	best := p
-	maxScore := 0
-	for step := -5; step <= 5; step++ {
-		candidate := p
-		candidate.scale += float64(step) * .01
-		for delta := -8; delta <= 8; delta++ {
-			candidate.y = p.y + delta
-			score := 0
-			for y := 126; y <= 306; y += 3 {
-				if candidate.rowBand(im, candidate.point(0, y).Y) {
-					score++
-				}
+// Проверяем галочку вместе с шапкой и раскладкой предметов.
+// Неоднозначный кадр не даёт разрешения на переключение.
+func (p panel) gridState(im *image.RGBA) (bool, bool) {
+	if !p.hasHeader(im) {
+		return false, false
+	}
+	dark, light := 0, 0
+	for y := 169; y <= 179; y++ {
+		for x := 42; x <= 53; x++ {
+			q := p.point(x, y)
+			r, g, b := rgb(im, q.X, q.Y)
+			if abs(r-72)+abs(g-82)+abs(b-88) < 42 {
+				dark++
 			}
-			if candidate.hasHeader(im) && score > maxScore {
-				best, maxScore = candidate, score
+			if min(r, g, b) > 155 {
+				light++
 			}
 		}
 	}
-	return best
+	if dark < 75 {
+		return false, false
+	}
+	if light >= 7 && p.hasGrid(im) {
+		return true, true
+	}
+	if light == 0 && p.hasList(im) {
+		return false, true
+	}
+	return false, false
+}
+
+// Четыре ячейки с промежутками вместо широкой полосы описания.
+func (p panel) gridBand(im *image.RGBA, y int) bool {
+	cell := func(x int) bool {
+		r, g, b := rgb(im, p.point(x, 0).X, y)
+		return abs(r-234)+abs(g-238)+abs(b-237) < 10
+	}
+	hits, gaps := 0, 0
+	for x := 0; x < 300; x += 75 {
+		if cell(x+9) && cell(x+71) {
+			hits++
+		}
+		if !cell(x + 3) {
+			gaps++
+		}
+	}
+	return hits >= 3 && gaps >= 3
+}
+
+func (p panel) hasGrid(im *image.RGBA) bool {
+	hits := 0
+	for y := 80; y < 420; y += 3 {
+		if p.gridBand(im, p.point(0, y).Y) {
+			hits++
+		}
+	}
+	return hits >= 14
 }
 
 // Подтверждаем список по повторяющейся геометрии строк. Проверка не
@@ -178,7 +215,7 @@ func (p panel) bottom(im *image.RGBA) int {
 		if p.rowBand(im, y) {
 			bottom = y + 2
 		}
-		if y-bottom > int(98*p.scale) {
+		if y-bottom > int(145*p.scale) {
 			break
 		}
 	}
