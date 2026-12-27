@@ -35,6 +35,7 @@ type scanResult struct {
 	err     error
 }
 type craftEditor struct {
+	wheel                                                        wheelMotion
 	review                                                       []*craftItem
 	unread                                                       int
 	dialogMotion, resultMotion                                   tween
@@ -129,6 +130,7 @@ func (e *craftEditor) open(mode string, counts map[string]int64, note string) {
 	e.modal, e.note, e.validation = mode, note, ""
 	e.search.SetText("")
 	e.list.Position = layout.Position{}
+	e.wheel = wheelMotion{}
 	if mode == "Inventory" {
 		for _, item := range e.materials {
 			value := ""
@@ -230,6 +232,7 @@ func (s *shell) updateCraft(gtx layout.Context) {
 				break
 			}
 			e.list.Position = layout.Position{}
+			e.wheel = wheelMotion{}
 		}
 		if e.modal == "Inventory" {
 			for _, item := range e.materials {

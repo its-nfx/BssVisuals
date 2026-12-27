@@ -5,10 +5,52 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/f32"
+	"gioui.org/io/input"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
 )
+
+func TestWheelMotion(t *testing.T) {
+	var ops op.Ops
+	var router input.Router
+	var wheel wheelMotion
+	list := layout.List{Axis: layout.Vertical}
+	now := time.Unix(100, 0)
+	frame := func(delta float32) int {
+		if delta != 0 {
+			router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(20, 20), Scroll: f32.Pt(0, delta)})
+		}
+		ops.Reset()
+		now = now.Add(16 * time.Millisecond)
+		gtx := layout.Context{Ops: &ops, Source: router.Source(), Now: now, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(300, 100))}
+		finish := wheel.smooth(gtx, &list, 1, true)
+		list.Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions { return layout.Dimensions{Size: image.Pt(300, 900)} })
+		finish()
+		router.Frame(&ops)
+		return list.Position.Offset
+	}
+	frame(0)
+	start := frame(120)
+	mid := frame(0)
+	if start != 0 || mid <= 0 || mid >= 120 {
+		t.Fatal(start, mid, wheel)
+	}
+	for range 30 {
+		frame(0)
+	}
+	if got := frame(0); got != 120 {
+		t.Fatal(got)
+	}
+	frame(90)
+	before := frame(0)
+	frame(-60)
+	if got := frame(0); got >= before {
+		t.Fatal(before, got)
+	}
+}
 
 func TestMotionFrames(t *testing.T) {
 	s := newShell(nil)

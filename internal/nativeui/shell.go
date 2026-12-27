@@ -74,6 +74,7 @@ type shell struct {
 	cross                      *widget.Icon
 	arrow                      *widget.Icon
 	scroll                     layout.List
+	wheel                      wheelMotion
 	navWeight                  font.Weight
 	motion                     motionChoice
 	indicatorX, indicatorWidth tween

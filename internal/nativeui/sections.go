@@ -77,6 +77,7 @@ func (s *shell) selectSection(tabIndex, section int) {
 	s.selected = tabIndex
 	s.sectionSelection[tabIndex] = section
 	s.scroll.Position = layout.Position{}
+	s.wheel = wheelMotion{}
 }
 
 func (s *shell) openFeature(tabIndex int, id string) {
@@ -116,6 +117,7 @@ func (s *shell) workspaceContent(gtx layout.Context, tabIndex, section int, inte
 		})
 	}
 	if interactive {
+		defer s.wheel.smooth(gtx, &s.scroll, 1, s.motion.enabled)()
 		return s.scroll.Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 			return page(gtx)
 		})

@@ -18,6 +18,7 @@ type debugPanel struct {
 	family                 widget.Enum
 	weight                 widget.Enum
 	scroll                 layout.List
+	wheel                  wheelMotion
 	enabled                widget.Bool
 	indicator, page, hover widget.Float
 	easing                 widget.Enum
@@ -69,6 +70,7 @@ func (t *debugPanel) layout(gtx layout.Context) (fontChoice, motionChoice) {
 	if t.reset.Clicked(gtx) {
 		t.setMotion(defaultMotionChoice())
 	}
+	defer t.wheel.smooth(gtx, &t.scroll, 1, t.enabled.Value)()
 	t.scroll.Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 		return layout.UniformInset(18).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			children := []layout.FlexChild{

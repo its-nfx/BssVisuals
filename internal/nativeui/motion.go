@@ -3,14 +3,73 @@ package nativeui
 import (
 	"image"
 	"image/color"
+	"math"
 	"time"
 
 	"gioui.org/f32"
+	"gioui.org/io/event"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 )
+
+// Сглаживаем только колесо. Перетаскивание и полоса прокрутки остаются у Gio.
+type wheelMotion struct {
+	remaining float64
+	fraction  float64
+	last      time.Time
+}
+
+func (w *wheelMotion) smooth(gtx layout.Context, list *layout.List, count int, enabled bool) func() {
+	if !enabled || !gtx.Enabled() {
+		*w = wheelMotion{}
+		return func() {}
+	}
+	filter := pointer.Filter{Target: w, Kinds: pointer.Scroll, ScrollY: pointer.ScrollRange{Min: -1 << 20, Max: 1 << 20}}
+	for {
+		ev, ok := gtx.Event(filter)
+		if !ok {
+			break
+		}
+		d := float64(ev.(pointer.Event).Scroll.Y)
+		if d*w.remaining < 0 {
+			w.remaining = 0
+			w.fraction = 0
+		}
+		if w.remaining == 0 {
+			w.last = gtx.Now
+		}
+		w.remaining += d
+	}
+	if w.remaining != 0 {
+		const decay = 45 * time.Millisecond
+		// Сохраняем доли пикселя, иначе на высокой частоте кадров
+		// последний пиксель округляется до нуля бесконечно.
+		next := w.remaining * math.Exp(-float64(gtx.Now.Sub(w.last))/float64(decay))
+		if math.Abs(next) < 0.5 {
+			next = 0
+		}
+		move := w.fraction + w.remaining - next
+		step := math.Round(move)
+		w.remaining, w.fraction = next, move-step
+		w.last = gtx.Now
+		list.Position.Offset += int(step)
+		if w.remaining != 0 {
+			gtx.Execute(op.InvalidateCmd{})
+		}
+	}
+	return func() {
+		pos := list.Position
+		if (w.remaining < 0 && pos.First == 0 && pos.Offset == 0) || (w.remaining > 0 && pos.First+pos.Count >= count && pos.OffsetLast >= 0) {
+			w.remaining, w.fraction = 0, 0
+		}
+		defer clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
+		defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+		event.Op(gtx.Ops, w)
+	}
+}
 
 type motionChoice struct {
 	enabled                bool

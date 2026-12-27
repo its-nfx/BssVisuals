@@ -317,6 +317,7 @@ func (s *shell) craftModal(gtx layout.Context) {
 					if len(visible) == 0 {
 						return layout.Center.Layout(gtx, s.configText("No matches", font.Medium, black.muted))
 					}
+					defer e.wheel.smooth(gtx, &e.list.List, len(visible), s.motion.enabled)()
 					return material.List(s.theme, &e.list).Layout(gtx, len(visible), func(gtx layout.Context, i int) layout.Dimensions {
 						item := visible[i]
 						draw := func(gtx layout.Context) layout.Dimensions {
