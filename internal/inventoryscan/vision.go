@@ -56,18 +56,26 @@ func locatePanel(im *image.RGBA, t templates) (panel, bool) {
 				if min(r, g, b) < 184 {
 					continue
 				}
-				mismatches := 0
+				// На светлом фоне и яйцо, и фон проходят обычный порог.
+				// Второй вариант маски измеряет контраст относительно центра яйца.
+				const minContrast = 12
+				threshold := max(184, min(r, g, b)-minContrast)
+				mismatches, relative := 0, 0
 				for y, row := range t.Egg {
 					for x, white := range row {
 						q := p.point(x*2+3, y*2)
 						r, g, b := rgb(im, q.X, q.Y)
-						light := min(r, g, b) >= 184 && max(r, g, b)-min(r, g, b) < 60
+						brightness := min(r, g, b)
+						light := brightness >= 184 && max(r, g, b)-brightness < 60
+						if (light && brightness >= threshold) != (white == 1) {
+							relative++
+						}
 						if light != (white == 1) {
 							mismatches++
 						}
 					}
 				}
-				score := float64(mismatches) / float64(len(t.Egg)*len(t.Egg[0]))
+				score := float64(min(mismatches, relative)) / float64(len(t.Egg)*len(t.Egg[0]))
 				if score < bestScore {
 					best, bestScore = p, score
 				}
