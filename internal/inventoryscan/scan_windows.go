@@ -60,10 +60,9 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 		}
 		return capture(rect)
 	}
-	tooltipMissing := errors.New("The Eggs/Items tooltip did not appear.")
+	tooltipMissing := errors.New("The Inventory tooltip did not appear.")
 	var p panel
 	const cursorDrift = 8
-	hoverVerified := false
 	screenPoint := func(pt image.Point) winapi.POINT {
 		return winapi.POINT{X: rect.X + int32(pt.X), Y: rect.Y + int32(pt.Y)}
 	}
@@ -128,8 +127,7 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 				return err
 			}
 			if p.hasEggTooltip(hoverFrame) {
-				hoverVerified = true
-				trace.log("Eggs/Items tooltip confirmed")
+				trace.log("Inventory tooltip confirmed")
 				return nil
 			}
 			if attempt == 3 {
@@ -141,7 +139,8 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 		}
 		return tooltipMissing
 	}
-	touch := func(pt image.Point, wheel int32) error {
+	gridError := errors.New("Could not confirm Grid View. Check the inventory layout and try again.")
+	touch := func(pt image.Point, wheel int32, expectedGrid *bool) error {
 		if !foreground(hwnd) || ctx.Err() != nil || winapi.EscapeHeld() {
 			return scanStopped()
 		}
@@ -156,7 +155,7 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 			winapi.MouseTarget(pos) != hwnd {
 			return errors.New("The Roblox inventory is covered by another window.")
 		}
-		if wheel == 0 {
+		if wheel == 0 && expectedGrid == nil {
 			if err := hoverToEgg(pt); err != nil {
 				return err
 			}
@@ -178,7 +177,8 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 			if err != nil {
 				return err
 			}
-			if !p.open(view) || !p.rowBand(view, int(current.Y-rect.Y)) {
+			y := int(current.Y - rect.Y)
+			if !(p.hasList(view) && p.rowBand(view, y) || p.hasGrid(view) && p.gridBand(view, y)) {
 				trace.frame("scroll target not in inventory row", view, p)
 				return errors.New("Could not confirm the cursor is over an inventory row.")
 			}
@@ -192,10 +192,13 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 		if err != nil {
 			return err
 		}
-		if p.open(hoverFrame) {
+		if expectedGrid != nil {
+			if checked, known := p.gridState(hoverFrame); !known || checked != *expectedGrid {
+				return gridError
+			}
+		} else if p.open(hoverFrame) {
 			return nil
-		}
-		if !p.hasEggTooltip(hoverFrame) {
+		} else if !p.hasEggTooltip(hoverFrame) {
 			return tooltipMissing
 		}
 		current, cursorOK = winapi.CursorPosition()
@@ -204,6 +207,9 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 			return scanStopped()
 		}
 		if !mouseNear(current, pos, 3) {
+			if expectedGrid != nil {
+				return gridError
+			}
 			return tooltipMissing
 		}
 		if !winapi.InventoryMouseButton(true) {
@@ -226,11 +232,9 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 	if err != nil {
 		return nil, err
 	}
-	p, ok = locatePanel(frame, t)
-	if !ok || !p.open(frame) {
-		if opened, found := locateOpenPanel(frame); found {
-			p, ok = opened, true
-		}
+	p, ok = locateOpenPanel(frame)
+	if !ok {
+		p, ok = locatePanel(frame, t)
 	}
 	if !ok {
 		trace.frame("no inventory anchor", frame, panel{})
@@ -240,19 +244,23 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 	if !p.point(322, 217).In(frame.Bounds()) {
 		return nil, errors.New("Make the Roblox window larger so the inventory fits.")
 	}
-	waitForPanel := func(delay time.Duration, relocate bool) (*image.RGBA, error) {
+	waitForPanel := func(delay time.Duration, opening bool) (*image.RGBA, error) {
 		deadline := time.Now().Add(delay)
 		for {
-			if p.open(frame) {
+			// После открытия яйцо увеличивается, масштаб списка проверяем заново.
+			if opening {
+				if opened, found := locateOpenPanel(frame); found {
+					p = opened
+					return frame, nil
+				}
+				if egg, found := locatePanel(frame, t); found && (egg.hasList(frame) || egg.hasGrid(frame)) {
+					p = egg
+					return frame, nil
+				}
+			} else if p.hasList(frame) || p.hasGrid(frame) {
 				return frame, nil
 			}
 			if time.Now().After(deadline) {
-				if relocate {
-					if opened, found := locateOpenPanel(frame); found {
-						p = opened
-						return frame, nil
-					}
-				}
 				trace.frame("panel not confirmed", frame, p)
 				return nil, nil
 			}
@@ -269,7 +277,7 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 	if !p.open(frame) {
 		var clickErr error
 		for _, offset := range []image.Point{{X: 30, Y: 27}, {X: 35, Y: 23}, {X: 25, Y: 32}, {X: 32, Y: 18}} {
-			clickErr = touch(p.point(offset.X, offset.Y), 0)
+			clickErr = touch(p.point(offset.X, offset.Y), 0, nil)
 			if !errors.Is(clickErr, tooltipMissing) {
 				break
 			}
@@ -288,15 +296,6 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 		trace.frame("inventory opened", frame, p)
 	}
 
-	if !hoverVerified {
-		if err := hoverToEgg(p.point(30, 27)); err != nil {
-			return nil, err
-		}
-		frame, err = snapshot()
-		if err != nil {
-			return nil, err
-		}
-	}
 	// Прокрутка разрешена только в подтверждённой панели.
 	scroll := func(wheel int32) (*image.RGBA, error) {
 		if !p.open(frame) {
@@ -307,13 +306,17 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 			trace.log("scrollbar before: top=%d bottom=%d", start, end)
 		}
 		target := p.point(140, 194)
-		for y := target.Y; y < p.bottom(frame)-int(12*p.scale); y += 3 {
-			if p.rowBand(frame, y-10) && p.rowBand(frame, y) && p.rowBand(frame, y+10) {
+		band := p.rowBand
+		if p.hasGrid(frame) {
+			band = p.gridBand
+		}
+		for y := target.Y; y < min(frame.Bounds().Max.Y, p.point(0, 420).Y); y += 3 {
+			if band(frame, y-5) && band(frame, y) && band(frame, y+5) {
 				target.Y = y
 				break
 			}
 		}
-		if err := touch(target, wheel); err != nil {
+		if err := touch(target, wheel, nil); err != nil {
 			return nil, err
 		}
 		if !pause(ctx, 280*time.Millisecond) {
@@ -324,7 +327,64 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 			return nil, err
 		}
 		frame = next
-		return waitForPanel(3*time.Second, true)
+		return waitForPanel(3*time.Second, false)
+	}
+	// Шапка с переключателем прокручивается вместе с предметами.
+	switchLayout := func(fromGrid bool) error {
+		for i := 0; i < 20; i++ {
+			if frame == nil {
+				return gridError
+			}
+			if top, found := locateOpenPanel(frame); found {
+				p = top
+				checked, _ := p.gridState(frame)
+				if checked != fromGrid {
+					return nil
+				}
+				trace.frame("switch Grid View", frame, p)
+				if err := touch(p.point(47, 174), 0, &fromGrid); err != nil {
+					return err
+				}
+				for attempt := 0; attempt < 20; attempt++ {
+					if !pause(ctx, 100*time.Millisecond) {
+						return scanStopped()
+					}
+					next, err := snapshot()
+					if err != nil {
+						return err
+					}
+					frame = next
+					if checked, known := p.gridState(frame); known && checked != fromGrid {
+						trace.log("Grid View confirmed: %t", checked)
+						return nil
+					}
+				}
+				trace.frame("Grid View not confirmed", frame, p)
+				return gridError
+			}
+			next, err := scroll(1200)
+			if err != nil {
+				return err
+			}
+			frame = next
+		}
+		return gridError
+	}
+	noCounts := errors.New("No inventory counts were recognized. Open scan logs to inspect the attempt.")
+	if p.hasGrid(frame) {
+		if err := switchLayout(true); err != nil {
+			return nil, err
+		}
+		defer func() {
+			// После отмены или ошибки управления больше не отправляем ввод.
+			if (scanErr != nil && scanErr != noCounts) || ctx.Err() != nil {
+				return
+			}
+			if err := switchLayout(false); err != nil {
+				scanErr = errors.Join(scanErr, errors.New("Grid View could not be restored. Check the inventory layout."))
+				trace.log("restore Grid View: %v", err)
+			}
+		}()
 	}
 	inventory := make(map[string]int64)
 	conflict := make(map[string]bool)
@@ -399,7 +459,7 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 		}
 	}
 	if len(inventory) == 0 {
-		return nil, errors.New("No inventory counts were recognized. Open scan logs to inspect the attempt.")
+		return nil, noCounts
 	}
 	return inventory, nil
 }
