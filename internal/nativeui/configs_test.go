@@ -70,6 +70,7 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 		s.layout(gtx)
 	}
 	e := &s.configsUI
+	s.overviewUI.info.ProfileName = settings.ProfileName
 	frame()
 	if len(e.rows) != 1 || e.rows[0].profile.Name != "Default.bssv" || !e.rows[0].profile.Active {
 		t.Fatalf("initial profile rows = %+v", e.rows)
@@ -84,6 +85,18 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 		return nil
 	}
 
+	s.overviewUI.info.ProfileName = func() string { return "Current.bssv" }
+	gtx.Now = gtx.Now.Add(time.Second)
+	frame()
+	if !e.unsaved {
+		t.Fatal("edited profile should be marked Unsaved")
+	}
+	s.overviewUI.info.ProfileName = settings.ProfileName
+	gtx.Now = gtx.Now.Add(time.Second)
+	frame()
+	if e.unsaved {
+		t.Fatal("matching profile should be marked Active")
+	}
 	e.newButton.Click()
 	frame()
 	if !e.newOpen {

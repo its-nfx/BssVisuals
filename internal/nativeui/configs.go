@@ -51,6 +51,8 @@ type configFileResult struct {
 }
 
 type configsEditor struct {
+	unsaved                               bool
+	nextCheck                             time.Time
 	formMotion                            tween
 	active                                bool
 	loaded                                bool
@@ -151,11 +153,25 @@ func (s *shell) loadConfigsProfiles() {
 		e.rows[i].profile = list[i]
 	}
 	e.loaded = true
+	e.nextCheck = time.Time{}
 	e.menuIndex, e.renameIndex, e.deleteIndex = -1, -1, -1
 }
 
 func (s *shell) updateConfigs(gtx layout.Context) {
 	e := &s.configsUI
+	defer func() {
+		// После обработки действий сверяем профиль тем же способом, что и Overview.
+		read := s.overviewUI.info.ProfileName
+		if read == nil {
+			return
+		}
+		if !gtx.Now.Before(e.nextCheck) {
+			name := e.activeName()
+			e.unsaved = name != "" && read() == "Current.bssv"
+			e.nextCheck = gtx.Now.Add(time.Second)
+		}
+		gtx.Execute(op.InvalidateCmd{At: e.nextCheck})
+	}()
 	if !e.active {
 		e.active = true
 		s.loadConfigsProfiles()
@@ -757,11 +773,14 @@ func (s *shell) configsTableRow(gtx layout.Context, index int) layout.Dimensions
 	}
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(configsRowHeight))
 	active := row.profile.Active
-	green := rgb(0x89dfb0)
+	badge, tint := "Active", rgb(0x89dfb0)
+	if e.unsaved {
+		badge, tint = "Unsaved", rgb(0xffcb70)
+	}
 	fg, bg := black.muted, black.surface
 	if active {
-		fg = green
-		bg = blendColor(bg, green, .065)
+		fg = tint
+		bg = blendColor(bg, tint, .065)
 	}
 	target := float32(0)
 	if row.menu.Hovered() || row.load.Hovered() || e.menuIndex == index {
@@ -791,10 +810,10 @@ func (s *shell) configsTableRow(gtx layout.Context, index int) layout.Dimensions
 				}
 				return layout.Inset{Left: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return layout.Background{}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						fillRounded(gtx, gtx.Constraints.Min, 12, blendColor(bg, green, .12))
+						fillRounded(gtx, gtx.Constraints.Min, 12, blendColor(bg, tint, .12))
 						return layout.Dimensions{Size: gtx.Constraints.Min}
 					}, func(gtx layout.Context) layout.Dimensions {
-						return layout.Inset{Top: 3, Bottom: 3, Left: 8, Right: 8}.Layout(gtx, s.configText("Active", font.SemiBold, green))
+						return layout.Inset{Top: 3, Bottom: 3, Left: 8, Right: 8}.Layout(gtx, s.configText(badge, font.SemiBold, tint))
 					})
 				})
 			}), gap(14))
