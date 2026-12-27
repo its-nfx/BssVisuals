@@ -15,6 +15,22 @@ import (
 	"gioui.org/unit"
 )
 
+func TestConfigColumnsMeasureTextAtNaturalHeight(t *testing.T) {
+	for _, width := range []int{668, 808} {
+		var ops op.Ops
+		gtx := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(width, 54))}
+		cell := func(gtx layout.Context) layout.Dimensions {
+			if gtx.Constraints.Min.Y != 0 {
+				t.Fatal("text forced to full row height")
+			}
+			return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 16)}
+		}
+		if got := configColumns(gtx, 54, cell, cell, cell, cell); got.Size != image.Pt(width, 54) {
+			t.Fatal(got.Size)
+		}
+	}
+}
+
 func TestConfigsTabOrder(t *testing.T) {
 	s := newShell(nil)
 	want := []string{"Overview", "Visuals", "Tools", "Settings", "Configs", "Misc"}

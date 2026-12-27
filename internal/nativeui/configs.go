@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"image"
+	"image/color"
 	"net/http"
 	"net/url"
 	"os"
@@ -25,8 +26,8 @@ import (
 )
 
 const (
-	configsRowHeight  = 52
-	configsHeaderSize = 42
+	configsRowHeight  = 54
+	configsHeaderSize = 36
 )
 
 type configProfile struct {
@@ -37,6 +38,7 @@ type configProfile struct {
 }
 
 type configRow struct {
+	menuMotion, hoverMotion                                tween
 	profile                                                configProfile
 	load, menu, save, rename, deleteButton, export         widget.Clickable
 	renameSave, renameCancel, confirmDelete, confirmCancel widget.Clickable
@@ -49,6 +51,7 @@ type configFileResult struct {
 }
 
 type configsEditor struct {
+	formMotion                            tween
 	active                                bool
 	loaded                                bool
 	rows                                  []configRow
@@ -446,20 +449,12 @@ func (s *shell) configsPage(gtx layout.Context, interactive bool) layout.Dimensi
 	e := &s.configsUI
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return s.label(gtx, "Configs", 24, font.Bold, black.text)
-		}), gap(16),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return s.configsToolbar(gtx)
-		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			if !e.newOpen {
-				return layout.Dimensions{}
-			}
-			return layout.Inset{Top: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return s.configsNewProfileForm(gtx)
+		}), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return s.configsReveal(gtx, &e.formMotion, e.newOpen, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: 10}.Layout(gtx, s.configsNewProfileForm)
 			})
-		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		}), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if e.status == "" {
 				return layout.Dimensions{}
 			}
@@ -467,31 +462,60 @@ func (s *shell) configsPage(gtx layout.Context, interactive bool) layout.Dimensi
 				return s.label(gtx, e.status, 12, font.Normal, rgb(0xf19a91))
 			})
 		}),
-		gap(12),
+		gap(20),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return s.configsTable(gtx)
-		}),
-	)
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return s.label(gtx, "Saved profiles", 15, font.SemiBold, black.text)
+				}), gap(8),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return layout.Background{}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						fillRounded(gtx, gtx.Constraints.Min, 10, black.hover)
+						return layout.Dimensions{Size: gtx.Constraints.Min}
+					}, func(gtx layout.Context) layout.Dimensions {
+						return layout.Inset{Top: 2, Bottom: 2, Left: 7, Right: 7}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return s.label(gtx, fmt.Sprint(len(e.visibleIndices())), 11, font.SemiBold, black.muted)
+						})
+					})
+				}),
+				layout.Flexed(1, layout.Spacer{}.Layout), layout.Rigid(s.configsSearch))
+		}), gap(10), layout.Rigid(s.configsTable))
+}
+
+func (s *shell) configsReveal(gtx layout.Context, motion *tween, open bool, body layout.Widget) layout.Dimensions {
+	progress := s.motion.presence(gtx, motion, open)
+	if progress <= 0 {
+		return layout.Dimensions{}
+	}
+	if progress >= 1 {
+		return body(gtx)
+	}
+	if !open {
+		gtx = gtx.Disabled()
+	}
+	record := op.Record(gtx.Ops)
+	dims := body(gtx)
+	call := record.Stop()
+	dims.Size.Y = int(float32(dims.Size.Y)*progress + .5)
+	defer clip.Rect{Max: dims.Size}.Push(gtx.Ops).Pop()
+	defer paint.PushOpacity(gtx.Ops, progress).Pop()
+	call.Add(gtx.Ops)
+	return dims
 }
 
 func (s *shell) configsToolbar(gtx layout.Context) layout.Dimensions {
 	e := &s.configsUI
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return s.configsButton(gtx, &e.newButton, icons.ContentAdd, "New profile", false)
-		}), gap(8),
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return s.label(gtx, "Configs", 24, font.Bold, black.text) }),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return s.configsButton(gtx, &e.importButton, icons.FileFileUpload, "Import", false)
 		}), gap(8),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return s.configsButton(gtx, &e.exportButton, icons.FileFileDownload, "Export", false)
-		}),
-		gap(8),
-		layout.Flexed(1, layout.Spacer{}.Layout),
+		}), gap(8),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return s.configsSearch(gtx)
-		}),
-	)
+			return s.configsButton(gtx, &e.newButton, icons.ContentAdd, "New profile", false)
+		}))
 }
 
 func (s *shell) configsNewProfileForm(gtx layout.Context) layout.Dimensions {
@@ -532,7 +556,7 @@ func (s *shell) configsSearch(gtx layout.Context) layout.Dimensions {
 				}), gap(7),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Min.Y = 0
-					style := material.Editor(s.theme, &e.search, "Search...")
+					style := material.Editor(s.theme, &e.search, "Search profiles...")
 					style.TextSize = 12
 					style.Color = black.text
 					style.HintColor = black.muted
@@ -574,12 +598,15 @@ func (s *shell) configsButton(gtx layout.Context, button *widget.Clickable, icon
 		semantic.Button.Add(gtx.Ops)
 		semantic.LabelOp(label).Add(gtx.Ops)
 		fg, bg, border := black.text, black.raised, black.border
+		if button == &s.configsUI.newButton {
+			fg, bg, border = black.onAccent, black.accent, black.accent
+		}
 		if danger {
 			fg = rgb(0xf19a91)
 		}
 		if button.Hovered() || button.Pressed() {
-			bg = black.hover
-			border = blendColor(black.border, black.muted, 0.35)
+			bg = blendColor(bg, fg, .10)
+			border = blendColor(border, fg, .2)
 		}
 		return layout.Background{}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			size := gtx.Constraints.Min
@@ -604,7 +631,8 @@ func (s *shell) configsButton(gtx layout.Context, button *widget.Clickable, icon
 								}), gap(6))
 						}
 						children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return s.label(gtx, label, 12, font.Medium, fg)
+							gtx.Constraints.Min.Y = 0
+							return s.label(gtx, label, 12, font.SemiBold, fg)
 						}))
 						return children
 					}()...)
@@ -678,86 +706,109 @@ func (s *shell) configsTable(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return s.configsTableRow(gtx, index)
 				}))
-			if e.menuIndex == index && e.renameIndex != index && e.deleteIndex != index {
-				children = append(children,
-					layout.Rigid(s.rule),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return s.configsRowMenu(gtx, index)
-					}))
-			}
+			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return s.configsReveal(gtx, &e.rows[index].menuMotion, e.menuIndex == index && e.renameIndex != index && e.deleteIndex != index, func(gtx layout.Context) layout.Dimensions { return s.configsRowMenu(gtx, index) })
+			}))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
 }
 
-func (s *shell) configsTableHeader(gtx layout.Context) layout.Dimensions {
-	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(configsHeaderSize))
-	gtx.Constraints = layout.Exact(size)
-	return layout.Inset{Left: 14, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+// Общая сетка для заголовков и данных. Текст измеряется по высоте шрифта.
+func configColumns(gtx layout.Context, height int, name, modified, size, actions layout.Widget) layout.Dimensions {
+	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, height))
+	return layout.Inset{Left: 14, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		column := func(width int, draw layout.Widget) layout.FlexChild {
+			return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Min.X = width
+				gtx.Constraints.Max.X = width
+				gtx.Constraints.Min.Y = 0
+				return draw(gtx)
+			})
+		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1.35, func(gtx layout.Context) layout.Dimensions {
-				return s.label(gtx, "Name ↓", 12, font.SemiBold, black.text)
-			}),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				return s.label(gtx, "Modified", 12, font.SemiBold, black.text)
+				gtx.Constraints.Min.Y = 0
+				return name(gtx)
 			}),
-			layout.Flexed(0.9, func(gtx layout.Context) layout.Dimensions {
-				return s.label(gtx, "Size", 12, font.SemiBold, black.text)
-			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Dimensions{Size: image.Pt(gtx.Dp(66), 1)}
-			}))
+			column(gtx.Dp(174), modified), column(gtx.Dp(86), size), column(gtx.Dp(110), actions))
 	})
+}
+func (s *shell) configText(value string, weight font.Weight, fg color.NRGBA) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		label := material.Label(s.theme, 12, value)
+		label.Font.Weight, label.Color, label.MaxLines = weight, fg, 1
+		return label.Layout(gtx)
+	}
+}
+func (s *shell) configsTableHeader(gtx layout.Context) layout.Dimensions {
+	header := func(title string) layout.Widget { return s.configText(title, font.Medium, black.muted) }
+	return configColumns(gtx, gtx.Dp(configsHeaderSize), header("Name"), header("Modified"), header("Size"), header("Actions"))
 }
 
 func (s *shell) configsTableRow(gtx layout.Context, index int) layout.Dimensions {
 	e := &s.configsUI
 	row := &e.rows[index]
-	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(configsRowHeight))
 	if e.renameIndex == index {
 		return s.configsRenameRow(gtx, row)
 	}
 	if e.deleteIndex == index {
 		return s.configsDeleteRow(gtx, row)
 	}
-	gtx.Constraints = layout.Exact(size)
-	return layout.Inset{Left: 14, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(configsRowHeight))
+	active := row.profile.Active
+	green := rgb(0x89dfb0)
+	fg, bg := black.muted, black.surface
+	if active {
+		fg = green
+		bg = blendColor(bg, green, .065)
+	}
+	target := float32(0)
+	if row.menu.Hovered() || row.load.Hovered() || e.menuIndex == index {
+		target = 1
+	}
+	hover := row.hoverMotion.set(gtx, target, s.motion.duration(s.motion.hover), s.motion.easing)
+	defer clip.UniformRRect(image.Rectangle{Max: size}.Inset(1), gtx.Dp(9)).Push(gtx.Ops).Pop()
+	paint.Fill(gtx.Ops, blendColor(bg, black.text, hover*.04))
+	name := func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1.35, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return fixedIcon(gtx, newIcon(icons.ActionDescription), 18, black.muted)
-					}), gap(10),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.W.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							gtx.Constraints.Min.Y = 0
-							return s.label(gtx, row.profile.Name, 13, font.Medium, black.text)
-						})
-					}),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						if !row.profile.Active {
-							return layout.Dimensions{}
-						}
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							gap(5),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return fixedIcon(gtx, newIcon(icons.ToggleStar), 13, rgb(appearance.AccentRGB(appearance.AccentHoney)))
-							}))
-					}))
-			}),
-			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				return s.label(gtx, formatProfileTime(row.profile.Modified), 12, font.Normal, black.muted)
-			}),
-			layout.Flexed(0.9, func(gtx layout.Context) layout.Dimensions {
-				return s.label(gtx, formatProfileSize(row.profile.Size), 12, font.Normal, black.muted)
-			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return s.configsIconButton(gtx, &row.load, icons.AVPlayArrow, "Load "+row.profile.Name)
+				side := gtx.Dp(30)
+				gtx.Constraints = layout.Exact(image.Pt(side, side))
+				fillRounded(gtx, gtx.Constraints.Max, 8, blendColor(bg, fg, .12))
+				return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return fixedIcon(gtx, newIcon(icons.ActionDescription), 17, fg)
+				})
+			}), gap(10),
+			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Min.X = 0
+				label := material.Label(s.theme, 13, row.profile.Name)
+				label.Font.Weight, label.Color, label.MaxLines = font.SemiBold, black.text, 1
+				return label.Layout(gtx)
+			}), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if !active {
+					return layout.Dimensions{}
+				}
+				return layout.Inset{Left: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return layout.Background{}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						fillRounded(gtx, gtx.Constraints.Min, 12, blendColor(bg, green, .12))
+						return layout.Dimensions{Size: gtx.Constraints.Min}
+					}, func(gtx layout.Context) layout.Dimensions {
+						return layout.Inset{Top: 3, Bottom: 3, Left: 8, Right: 8}.Layout(gtx, s.configText("Active", font.SemiBold, green))
+					})
+				})
+			}), gap(14))
+	}
+	actions := func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return s.configsButton(gtx, &row.load, icons.AVPlayArrow, "Load", false)
 			}), gap(6),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return s.configsIconButton(gtx, &row.menu, icons.NavigationMoreHoriz, "Actions for "+row.profile.Name)
 			}))
-	})
+	}
+	return configColumns(gtx, size.Y, name, s.configText(formatProfileTime(row.profile.Modified), font.Normal, black.muted), s.configText(formatProfileSize(row.profile.Size), font.Normal, black.muted), actions)
 }
 
 func (s *shell) configsRenameRow(gtx layout.Context, row *configRow) layout.Dimensions {
