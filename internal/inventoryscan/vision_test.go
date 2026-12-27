@@ -8,6 +8,26 @@ import (
 	"testing"
 )
 
+func TestToolbarWhenEggBlendsIntoWhite(t *testing.T) {
+	im := image.NewRGBA(image.Rect(0, 0, 350, 410))
+	draw.Draw(im, im.Bounds(), image.White, image.Point{}, draw.Src)
+	if _, ok := locateByToolbar(im); ok {
+		t.Fatal("blank white screen")
+	}
+	gray := image.NewUniform(color.Gray{Y: 130})
+	draw.Draw(im, image.Rect(90, 95, 195, 170), gray, image.Point{}, draw.Src)
+	draw.Draw(im, image.Rect(121, 111, 159, 150), image.White, image.Point{}, draw.Src)
+	if _, ok := locateByToolbar(im); ok {
+		t.Fatal("plain square")
+	}
+	for _, rect := range []image.Rectangle{image.Rect(129, 119, 135, 132), image.Rect(145, 119, 151, 132), image.Rect(132, 137, 138, 142), image.Rect(142, 137, 147, 142), image.Rect(137, 141, 143, 145)} {
+		draw.Draw(im, rect, gray, image.Point{}, draw.Src)
+	}
+	if p, ok := locateByToolbar(im); !ok || !p.point(30, 27).In(image.Rect(20, 120, 38, 141)) {
+		t.Fatal(p)
+	}
+}
+
 func TestInventoryEggOnBrightBackground(t *testing.T) {
 	var tmpl templates
 	if err := json.Unmarshal(templateData, &tmpl); err != nil {

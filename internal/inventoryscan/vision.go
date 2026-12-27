@@ -82,6 +82,56 @@ func locatePanel(im *image.RGBA, t templates) (panel, bool) {
 			}
 		}
 	}
+	if best.scale != 0 {
+		return best, true
+	}
+	return locateByToolbar(im)
+}
+
+// На белой поверхности яйцо иногда неотличимо от фона. Ищем контур,
+// глаза и улыбку третьей кнопки. Перед кликом всё равно нужна подсказка Inventory.
+func locateByToolbar(im *image.RGBA) (panel, bool) {
+	face := [...]image.Point{{125, 16}, {140, 16}, {155, 16}, {125, 26}, {140, 26}, {155, 26}, {125, 41}, {155, 41}, {140, 48}}
+	cutouts := [...]image.Point{{118, 26}, {162, 26}, {140, 9}, {140, 54}, {132, 23}, {132, 29}, {148, 23}, {148, 29}, {135, 40}, {144, 40}, {140, 44}}
+	var best panel
+	bestMisses := 3
+	for step := 11; step <= 40; step++ {
+		p := panel{scale: float64(step) / 20}
+		// Панель привязана к левому краю. Большой сдвиг путает масштаб кнопок.
+		for p.x = 0; p.x <= 4; p.x += 2 {
+			for p.y = 35; p.y < min(335, im.Bounds().Dy()-int(135*p.scale)); p.y += 2 {
+				if !p.point(162, 54).In(im.Bounds()) {
+					continue
+				}
+				level := func(q image.Point) int {
+					pos := p.point(q.X, q.Y)
+					r, g, b := rgb(im, pos.X, pos.Y)
+					return min(r, g, b)
+				}
+				if level(image.Pt(28, 30)) < 184 {
+					continue
+				}
+				threshold := max(184, level(face[4])-24)
+				misses := 0
+				for _, q := range face {
+					if level(q) < threshold {
+						misses++
+					}
+				}
+				if misses >= bestMisses {
+					continue
+				}
+				for _, q := range cutouts {
+					if level(q) >= threshold {
+						misses++
+					}
+				}
+				if misses < bestMisses {
+					bestMisses, best = misses, p
+				}
+			}
+		}
+	}
 	return best, best.scale != 0
 }
 
