@@ -394,7 +394,7 @@ internal/webui/crafting.js             интерфейс калькулятор
 internal/webui/crafting.css             оформление вкладки Crafting Calculator
 internal/crafting/catalog.go            каталог, пример инвентаря и расчёт
 internal/crafting/recipes.json          встроенные рецепты
-internal/crafting/icons/*.webp          встроенные иконки ингредиентов
+internal/crafting/icons/*.webp          встроенные иконки ингредиентов и рецептов
 internal/appearance/*.go               модель HUD, размеры, темы и защищённые зоны
 internal/nativeui/*.go                 Gio UI: Watermark, Buff Panel, HUD Editor, Overview
 internal/hud/hud.go                    WebView2 lifecycle, Watermark renderer, track

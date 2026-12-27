@@ -15,6 +15,16 @@ import (
 	"gioui.org/unit"
 )
 
+func TestCraftingRecipeIcons(t *testing.T) {
+	var e craftEditor
+	e.init()
+	for _, recipe := range e.recipes {
+		if e.icon(recipe.id).Src.Size().X == 0 {
+			t.Errorf("missing or unreadable icon for %s", recipe.id)
+		}
+	}
+}
+
 func TestCraftingNativeWorkflow(t *testing.T) {
 	session, err := webui.Start("", nil, 100, nil, nil, t.TempDir(), nil)
 	if err != nil {
