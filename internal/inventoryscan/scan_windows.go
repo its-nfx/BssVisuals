@@ -407,6 +407,10 @@ func Scan(ctx context.Context, hwnd uintptr, configDir string) (counts map[strin
 	panelLost := errors.New("The inventory panel could no longer be confirmed after scrolling.")
 	topStill := 0
 	for i := 0; i < 40; i++ {
+		// Полная шапка с переключателем видна только в начале списка.
+		if checked, known := p.gridState(frame); known && !checked {
+			break
+		}
 		readFrame()
 		before := p.signature(frame)
 		frame, err = scroll(240)

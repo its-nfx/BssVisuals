@@ -287,7 +287,9 @@ func (p panel) thumb(im *image.RGBA) (int, int, bool) {
 	bestStart, bestEnd, start := 0, 0, top
 	for y := top; y <= bottom; y++ {
 		r, g, b := rgb(im, x, y)
-		gray := min(r, g, b) >= 200 && max(r, g, b) <= 235 && max(r, g, b)-min(r, g, b) <= 25
+		// На светлой сцене дорожка сама достигает RGB(201,201,207).
+		// Ползунок заметно светлее, например RGB(221,220,224).
+		gray := min(r, g, b) >= 210 && max(r, g, b) <= 235 && max(r, g, b)-min(r, g, b) <= 25
 		if !gray || y == bottom {
 			if y-start > bestEnd-bestStart {
 				bestStart, bestEnd = start, y

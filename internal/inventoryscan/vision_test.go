@@ -8,6 +8,18 @@ import (
 	"testing"
 )
 
+func TestBrightTrackIsNotThumb(t *testing.T) {
+	p := panel{0, 99, 1}
+	im := image.NewRGBA(image.Rect(0, 0, 335, 899))
+	draw.Draw(im, image.Rect(0, 293, 98, 887), image.NewUniform(color.RGBA{212, 221, 218, 255}), image.Point{}, draw.Src)
+	draw.Draw(im, image.Rect(98, 293, 306, 887), image.NewUniform(color.RGBA{234, 238, 237, 255}), image.Point{}, draw.Src)
+	draw.Draw(im, image.Rect(308, 596, 320, 887), image.NewUniform(color.RGBA{201, 201, 207, 255}), image.Point{}, draw.Src)
+	draw.Draw(im, image.Rect(308, 176, 320, 245), image.NewUniform(color.RGBA{221, 220, 224, 255}), image.Point{}, draw.Src)
+	if a, b, ok := p.thumb(im); !ok || a != 176 || b != 245 {
+		t.Fatal(a, b, ok)
+	}
+}
+
 func TestToolbarWhenEggBlendsIntoWhite(t *testing.T) {
 	im := image.NewRGBA(image.Rect(0, 0, 350, 410))
 	draw.Draw(im, im.Bounds(), image.White, image.Point{}, draw.Src)
