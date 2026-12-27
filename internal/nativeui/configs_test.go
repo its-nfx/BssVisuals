@@ -5,6 +5,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -130,6 +131,13 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 	}
 
 	r = row("Red.bssv")
+	r.load.Click()
+	frame()
+	r = row("Red.bssv")
+	if !r.profile.Active || e.indexOf("Red.bssv") != 0 {
+		t.Fatal("loaded profile must be first")
+	}
+	before := settings.Watermark()
 	r.menu.Click()
 	frame()
 	r.deleteButton.Click()
@@ -139,6 +147,9 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 	}
 	r.confirmDelete.Click()
 	frame()
+	if settings.ProfileName() != "Current.bssv" || !reflect.DeepEqual(settings.Watermark(), before) {
+		t.Fatal("deleting an active profile must keep the current HUD")
+	}
 	if row("Red.bssv") != nil {
 		t.Fatalf("deleted profile remains: %+v", e.rows)
 	}

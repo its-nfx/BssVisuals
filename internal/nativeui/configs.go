@@ -212,7 +212,7 @@ func (s *shell) updateConfigs(gtx layout.Context) {
 		name := row.profile.Name
 		if row.load.Clicked(gtx) {
 			s.loadConfigProfile(name)
-			continue
+			return
 		}
 		if row.menu.Clicked(gtx) {
 			if e.menuIndex == i {
@@ -226,7 +226,7 @@ func (s *shell) updateConfigs(gtx layout.Context) {
 			if row.save.Clicked(gtx) {
 				e.menuIndex = -1
 				s.profileAction("save", map[string]string{"name": name})
-				continue
+				return
 			}
 			if row.rename.Clicked(gtx) {
 				e.menuIndex = -1
@@ -263,7 +263,7 @@ func (s *shell) updateConfigs(gtx layout.Context) {
 					gtx.Execute(key.FocusCmd{})
 					if !strings.EqualFold(newName, name) {
 						s.profileAction("rename", map[string]string{"name": name, "newName": newName})
-						continue
+						return
 					}
 				}
 			}
@@ -276,7 +276,7 @@ func (s *shell) updateConfigs(gtx layout.Context) {
 			if row.confirmDelete.Clicked(gtx) {
 				e.deleteIndex = -1
 				s.profileAction("delete", map[string]string{"name": name})
-				continue
+				return
 			}
 			if row.confirmCancel.Clicked(gtx) {
 				e.deleteIndex = -1
