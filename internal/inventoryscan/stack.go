@@ -24,7 +24,7 @@ var stackDigits = sync.OnceValue(func() map[string][]glyph {
 	return digits
 })
 
-// ReadBuffStack читает только счётчик x1–x10 в уже найденном значке.
+// ReadBuffStack читает только счётчик x1–x11 в уже найденном значке.
 // Ноль означает, что число не удалось надёжно распознать.
 func ReadBuffStack(pixels []uint32, width int, tile image.Rectangle) int {
 	if width <= 0 || tile.Empty() || !tile.In(image.Rect(0, 0, width, len(pixels)/width)) {
@@ -99,10 +99,10 @@ func stackAtThreshold(tile image.Rectangle, white func(int, int) bool) int {
 	if letter(previous) == "x" && len(lastChar) == 1 && lastChar[0] >= '1' && lastChar[0] <= '9' {
 		return int(lastChar[0] - '0')
 	}
-	if len(line) >= 3 && lastChar == "0" && letter(previous) == "1" {
+	if len(line) >= 3 && (lastChar == "0" || lastChar == "1") && letter(previous) == "1" {
 		prefix := line[len(line)-3]
 		if near(prefix, previous) && letter(prefix) == "x" {
-			return 10
+			return 10 + int(lastChar[0]-'0')
 		}
 	}
 	return 0

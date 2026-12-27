@@ -358,7 +358,7 @@ func (s *shell) drawHUDBuffPreview(gtx layout.Context, origin image.Point, state
 			x += nameSize.X
 		}
 		if row.stacks > 0 {
-			show := state.BuffPanel.ShowStacks && !(state.BuffPanel.HideMaxStacks && row.stacks == 10)
+			show := state.BuffPanel.DisplayStack(row.stacks) > 0
 			if show {
 				separatorCall, separatorSize := s.recordHudPixelLabel(gtx, " | ", fontPX, font.Normal, textColor)
 				if separatorSize.X > 0 {

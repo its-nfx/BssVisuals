@@ -27,7 +27,7 @@ func (p BuffPanelSettings) Selection() [BuffCount]bool {
 }
 
 func (p BuffPanelSettings) DisplayStack(count int) int {
-	if !p.ShowStacks || (p.HideMaxStacks && count == 10) {
+	if !p.ShowStacks || (p.HideMaxStacks && count >= 10) {
 		return 0
 	}
 	return count

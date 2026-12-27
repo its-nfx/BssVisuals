@@ -45,6 +45,8 @@ func TestDisplayStack(t *testing.T) {
 		{false, true, 10, 0},
 		{true, false, 10, 10},
 		{true, true, 10, 0},
+		{true, true, 11, 0},
+		{true, false, 11, 11},
 		{true, true, 9, 9},
 		{true, true, 1, 1},
 		{true, false, 0, 0},

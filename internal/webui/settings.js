@@ -439,7 +439,7 @@ function updateHudPreviewGeometry() {
   for (const row of hudBuffs.children) {
     row.hidden = configured ? !buffs[row.dataset.buff] : row.dataset.buff !== "precision";
     if (!row.hasAttribute("data-stacks")) continue;
-    const show = buffs.showStacks && !(buffs.hideMaxStacks && row.dataset.stacks === "10");
+    const show = buffs.showStacks && !(buffs.hideMaxStacks && Number(row.dataset.stacks) >= 10);
     row.querySelector(".hud-buff-separator").hidden = !show;
     row.querySelector(".hud-buff-stack").hidden = !show;
   }

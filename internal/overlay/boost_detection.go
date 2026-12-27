@@ -173,6 +173,11 @@ func boostShape(pixels []uint32, stride, x, y, size int, focus bool) int {
 	p := at(50, 49)
 	if min(int(p>>16&255), int(p>>8&255), int(p&255)) >= 165 {
 		score += 2
+		// Счётчик x11 и эффекты могут перекрыть правый лепесток.
+		// Подтверждаем цветок по левому лепестку и светлой сердцевине.
+		if score < 6 && red(18, 43) && red(18, 53) {
+			score += 2
+		}
 	}
 	return score
 }

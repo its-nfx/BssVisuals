@@ -16,6 +16,7 @@ func TestBuffDetectionScreenshots(t *testing.T) {
 		stinger               int
 		stacks                [3]int
 	}{
+		{"red-eleven.png", 6, 0, 0, 0, [3]int{11, 0, 0}},
 		{"red-boost-partial.png", 9, 0, 0, 0, [3]int{10, 0, 0}},
 		{"red-boost-five.png", 6, 0, 0, 0, [3]int{5, 0, 0}},
 		{"focus-ten.png", 0, 8, 0, 0, [3]int{0, 10, 0}},
@@ -43,6 +44,17 @@ func TestBuffDetectionScreenshots(t *testing.T) {
 			}
 			readings := [...]buffReading{detectBoost(pixels, width, height, redBoost), detectBoost(pixels, width, height, focusBoost), detectPrecision(pixels, width, height)}
 			wants := [...]int{c.red, c.focus, c.precision}
+			if c.name == "red-eleven.png" {
+				covered := append([]uint32(nil), pixels...)
+				for y := 20; y < 29; y++ {
+					for x := 34; x < 44; x++ {
+						covered[y*width+x] = 0xffffff
+					}
+				}
+				if got := detectBoost(covered, width, height, redBoost); got.seconds != c.red {
+					t.Errorf("covered petal: %+v", got)
+				}
+			}
 			for i, reading := range readings {
 				if reading.seconds != wants[i] {
 					t.Errorf("buff %d seconds: got %d, want %d", i, reading.seconds, wants[i])
