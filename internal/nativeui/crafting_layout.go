@@ -9,6 +9,7 @@ import (
 	"bssvisuals/internal/crafting"
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget/material"
@@ -102,6 +103,9 @@ func (s *shell) craftPage(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return s.label(gtx, msg, 12, font.Medium, rgb(0xffcb70)) })
 		}), gap(12),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			progress := s.motion.presence(gtx, &e.resultMotion, true)
+			defer paint.PushOpacity(gtx.Ops, .45+.55*progress).Pop()
+			defer op.Offset(image.Pt(0, int(float32(gtx.Dp(6))*(1-progress)))).Push(gtx.Ops).Pop()
 			return layout.Flex{}.Layout(gtx, layout.Flexed(.59, func(gtx layout.Context) layout.Dimensions { return s.panel(gtx, s.craftTree) }), gap(12),
 				layout.Flexed(.41, func(gtx layout.Context) layout.Dimensions {
 					return craftColumn(gtx, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return s.panel(gtx, s.craftMissing) }), gap(12), layout.Rigid(func(gtx layout.Context) layout.Dimensions { return s.panel(gtx, s.craftSaved) }))
@@ -270,7 +274,10 @@ func (s *shell) craftSaved(gtx layout.Context) layout.Dimensions {
 
 func (s *shell) craftModal(gtx layout.Context) {
 	e := &s.craftUI
+	progress := s.motion.presence(gtx, &e.dialogMotion, true)
+	defer paint.PushOpacity(gtx.Ops, progress).Pop()
 	paint.Fill(gtx.Ops, color.NRGBA{A: 170})
+	defer op.Offset(image.Pt(0, int(float32(gtx.Dp(12))*(1-progress)))).Push(gtx.Ops).Pop()
 	layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints = layout.Exact(image.Pt(min(gtx.Dp(500), gtx.Constraints.Max.X-gtx.Dp(40)), min(gtx.Dp(540), gtx.Constraints.Max.Y-gtx.Dp(48))))
 		return s.panel(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -280,6 +287,9 @@ func (s *shell) craftModal(gtx layout.Context) {
 			counts := crafting.ExampleInventory()
 			if editing || example {
 				items = e.materials
+			}
+			if e.review != nil {
+				items = e.review
 			}
 			query := strings.ToLower(strings.TrimSpace(e.search.Text()))
 			var visible []*craftItem
@@ -295,6 +305,13 @@ func (s *shell) craftModal(gtx layout.Context) {
 				return craftLine(gtx, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return s.cardHeading(gtx, e.modal) }), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return s.configsIconButton(gtx, &e.cancel, icons.NavigationClose, "Close")
 				}))
+			}), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if e.unread == 0 {
+					return layout.Dimensions{}
+				}
+				return layout.Inset{Top: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return s.label(gtx, "Could not scan "+strconv.Itoa(e.unread)+" of "+strconv.Itoa(len(items))+" items. Enter counts manually or leave blank if unknown.", 13, font.Medium, rgb(0xffcb70))
+				})
 			}), gap(10), layout.Rigid(func(gtx layout.Context) layout.Dimensions { return s.configsEditorBox(gtx, &e.search, "Search…") }), gap(8),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					if len(visible) == 0 {
@@ -315,7 +332,11 @@ func (s *shell) craftModal(gtx layout.Context) {
 										return s.configText(item.category, font.Normal, black.muted)(gtx)
 									}
 									gtx.Constraints.Max.X = gtx.Dp(145)
-									return s.configsEditorBox(gtx, &item.input, "Unread")
+									hint := "Unread"
+									if e.review != nil {
+										hint = "Enter count"
+									}
+									return s.configsEditorBox(gtx, &item.input, hint)
 								}))
 							})
 						}

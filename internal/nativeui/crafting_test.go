@@ -15,6 +15,24 @@ import (
 	"gioui.org/unit"
 )
 
+func TestReviewKeepsUnreadFirst(t *testing.T) {
+	var e craftEditor
+	e.init()
+	first := e.materials[0]
+	e.reviewScan(scanResult{counts: map[string]int64{first.id: 0}})
+	if e.unread != len(e.materials)-1 || e.review[e.unread] != first || first.input.Text() != "0" {
+		t.Fatal("zero must count as scanned")
+	}
+	e.review[0].input.SetText("7")
+	if counts, err := e.draft(); err != nil || counts[e.materials[1].id] != 7 || len(counts) != 2 {
+		t.Fatal(counts, err)
+	}
+	e.open("Inventory", nil, "")
+	if e.review != nil || e.unread != 0 {
+		t.Fatal("manual edit retained scan order")
+	}
+}
+
 func TestCraftingRecipeIcons(t *testing.T) {
 	var e craftEditor
 	e.init()

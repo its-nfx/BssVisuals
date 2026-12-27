@@ -35,6 +35,9 @@ type scanResult struct {
 	err     error
 }
 type craftEditor struct {
+	review                                                       []*craftItem
+	unread                                                       int
+	dialogMotion, resultMotion                                   tween
 	allBase                                                      bool
 	baseToggle                                                   widget.Clickable
 	nextCheck                                                    time.Time
@@ -100,6 +103,7 @@ func (e *craftEditor) icon(id string) widget.Image {
 }
 
 func (e *craftEditor) calculate() {
+	e.resultMotion = tween{initialized: true}
 	e.status = ""
 	e.result = crafting.Calculation{}
 	if e.selected == "" {
@@ -119,6 +123,9 @@ func (e *craftEditor) calculate() {
 	e.status = ""
 }
 func (e *craftEditor) open(mode string, counts map[string]int64, note string) {
+	e.dialogMotion = tween{initialized: true}
+	e.review = nil
+	e.unread = 0
 	e.modal, e.note, e.validation = mode, note, ""
 	e.search.SetText("")
 	e.list.Position = layout.Position{}
@@ -129,6 +136,26 @@ func (e *craftEditor) open(mode string, counts map[string]int64, note string) {
 				value = strconv.FormatInt(n, 10)
 			}
 			item.input.SetText(value)
+		}
+	}
+}
+
+func (e *craftEditor) reviewScan(result scanResult) {
+	note := fmt.Sprintf("%d counts read. Apply replaces the saved inventory.", len(result.counts))
+	if result.partial {
+		note = "Partial scan. " + note
+	}
+	e.open("Inventory", result.counts, note)
+	// Порядок фиксируем один раз, чтобы ввод числа не перемещал строку.
+	for _, item := range e.materials {
+		if _, ok := result.counts[item.id]; !ok {
+			e.review = append(e.review, item)
+		}
+	}
+	e.unread = len(e.review)
+	for _, item := range e.materials {
+		if _, ok := result.counts[item.id]; ok {
+			e.review = append(e.review, item)
 		}
 	}
 }
@@ -186,11 +213,7 @@ func (s *shell) updateCraft(gtx layout.Context) {
 				return
 			}
 			e.status = ""
-			note := fmt.Sprintf("%d counts read. Apply replaces the saved inventory.", len(result.counts))
-			if result.partial {
-				note = "Partial scan. " + note
-			}
-			e.open("Inventory", result.counts, note)
+			e.reviewScan(result)
 		default:
 			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(100 * time.Millisecond)})
 		}
@@ -283,6 +306,7 @@ func (s *shell) updateCraft(gtx layout.Context) {
 		e.open("Inventory", e.saved, "Edit saved counts. Leave unknown items blank.")
 	}
 	if e.baseToggle.Clicked(gtx) {
+		e.resultMotion = tween{initialized: true}
 		e.allBase = !e.allBase
 	}
 	if e.sample.Clicked(gtx) {
