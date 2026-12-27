@@ -342,8 +342,8 @@ async function craftingScanInventory() {
     const scanned = await response.json();
     const partial = response.headers.get("X-Inventory-Partial") === "true";
     const progress = partial ? "The scan stopped early. " : "";
-    craftingOpenEditor({ ...craftingSavedInventory, ...scanned },
-      progress + `Read ${Object.keys(scanned).length} item counts. Previously saved counts remain where the scan read no new value.`);
+    craftingOpenEditor(scanned,
+      progress + `Read ${Object.keys(scanned).length} item counts. Applying replaces the entire saved inventory.`);
     craftingSetBusy(false);
     craftingSetStatus("Review the counts and apply to save.");
   } catch (error) {
