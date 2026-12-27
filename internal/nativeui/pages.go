@@ -15,6 +15,12 @@ func (s *shell) page(gtx layout.Context) layout.Dimensions {
 
 func (s *shell) pageFor(gtx layout.Context, index, section int, interactive bool) layout.Dimensions {
 	if len(s.sections[index]) > 0 {
+		if s.sections[index][section].id == "tools/crafting" {
+			if !interactive || s.craftUI.pending != nil {
+				gtx = gtx.Disabled()
+			}
+			return s.craftPage(gtx)
+		}
 		if s.sections[index][section].id == "visuals/watermark" {
 			return s.watermarkPage(gtx, interactive)
 		}

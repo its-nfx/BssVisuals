@@ -268,6 +268,12 @@ func inventoryRows(inventory map[string]int64) []InventoryRow {
 	return rows
 }
 
+// ItemName возвращает название материала для редактора инвентаря.
+func ItemName(id string) string {
+	loadCatalog()
+	return itemName(id)
+}
+
 func itemName(id string) string {
 	if recipe, ok := byID[id]; ok {
 		return recipe.Name

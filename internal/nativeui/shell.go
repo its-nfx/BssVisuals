@@ -64,6 +64,7 @@ type shell struct {
 	hudUI                      hudEditor
 	miscUI                     generalEditor
 	configsUI                  configsEditor
+	craftUI                    craftEditor
 	sections                   [6][]sectionLink
 	sectionSelection           [6]int
 	sectionSidebarPixels       int
@@ -144,6 +145,11 @@ func (s *shell) update(gtx layout.Context) system.Action {
 	}
 	s.updateOverview(gtx)
 	s.updateSections(gtx)
+	if s.selected == 2 && s.sectionSelection[2] == 0 {
+		s.updateCraft(gtx)
+	} else {
+		s.craftUI.active = false
+	}
 	if s.selected == 1 && s.sections[1][s.sectionSelection[1]].id == "visuals/watermark" {
 		s.updateWatermark(gtx)
 	} else {
@@ -181,6 +187,15 @@ func (s *shell) update(gtx layout.Context) system.Action {
 }
 
 func (s *shell) layout(gtx layout.Context) layout.Dimensions {
+	if s.craftUI.modal != "" && s.selected == 2 && s.sectionSelection[2] == 0 {
+		dims := s.layoutMain(gtx.Disabled())
+		s.craftModal(gtx)
+		return dims
+	}
+	return s.layoutMain(gtx)
+}
+
+func (s *shell) layoutMain(gtx layout.Context) layout.Dimensions {
 	paint.Fill(gtx.Ops, black.background)
 	if s.startOpening {
 		s.startOpening = false

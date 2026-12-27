@@ -614,7 +614,7 @@ func (s *shell) configsButton(gtx layout.Context, button *widget.Clickable, icon
 		semantic.Button.Add(gtx.Ops)
 		semantic.LabelOp(label).Add(gtx.Ops)
 		fg, bg, border := black.text, black.raised, black.border
-		if button == &s.configsUI.newButton {
+		if button == &s.configsUI.newButton || button == &s.craftUI.scan || button == &s.craftUI.apply {
 			fg, bg, border = black.onAccent, black.accent, black.accent
 		}
 		if danger {
