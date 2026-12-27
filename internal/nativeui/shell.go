@@ -7,6 +7,9 @@ import (
 	"image/color"
 
 	"gioui.org/font"
+	"gioui.org/io/event"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/io/semantic"
 	"gioui.org/io/system"
 	"gioui.org/layout"
@@ -52,6 +55,8 @@ type tab struct {
 }
 
 type shell struct {
+	modalShield                widget.Clickable
+	popupWindow, popupContent  byte
 	theme                      *material.Theme
 	logo                       widget.Image
 	tabs                       []tab
@@ -137,6 +142,7 @@ func (s *shell) selectTab(index int) {
 }
 
 func (s *shell) update(gtx layout.Context) system.Action {
+	s.dismissOutside(gtx)
 	s.watermarkUI.pollImageImport()
 	for i := range s.tabs {
 		if s.tabs[i].click.Clicked(gtx) {
@@ -186,9 +192,48 @@ func (s *shell) update(gtx layout.Context) system.Action {
 	return 0
 }
 
+// Обе области пропускают события виджетам. Внутреннюю регистрируем
+// поверх содержимого с учётом прокрутки и анимации.
+func watchPopup(gtx layout.Context, tag *byte, size image.Point) {
+	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, tag)
+}
+
+func (s *shell) dismissOutside(gtx layout.Context) {
+	pressed := func(tag *byte) bool {
+		found := false
+		for {
+			ev, ok := gtx.Event(pointer.Filter{Target: tag, Kinds: pointer.Press})
+			if !ok {
+				return found
+			}
+			if p := ev.(pointer.Event); p.Kind == pointer.Press && p.Buttons.Contain(pointer.ButtonPrimary) {
+				found = true
+			}
+		}
+	}
+	inside, outside := pressed(&s.popupContent), pressed(&s.popupWindow)
+	if inside || !outside {
+		return
+	}
+	if s.craftUI.modal != "" {
+		s.craftUI.modal = ""
+		gtx.Execute(key.FocusCmd{})
+	}
+	s.configsUI.menuIndex = -1
+	s.miscUI.closeDropdowns()
+	s.watermarkUI.picker = false
+}
+
 func (s *shell) layout(gtx layout.Context) layout.Dimensions {
+	if s.craftUI.modal != "" || s.configsUI.menuIndex >= 0 || s.watermarkUI.picker || s.miscUI.font.open || s.miscUI.hud.open || s.miscUI.accent.open {
+		defer watchPopup(gtx, &s.popupWindow, gtx.Constraints.Max)
+	}
 	if s.craftUI.modal != "" && s.selected == 2 && s.sectionSelection[2] == 0 {
 		dims := s.layoutMain(gtx.Disabled())
+		// Слой перехватывает нажатие до его передачи кнопкам под окном.
+		s.modalShield.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return dims })
 		s.craftModal(gtx)
 		return dims
 	}

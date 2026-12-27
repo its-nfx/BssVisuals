@@ -280,6 +280,7 @@ func (s *shell) craftModal(gtx layout.Context) {
 	defer op.Offset(image.Pt(0, int(float32(gtx.Dp(12))*(1-progress)))).Push(gtx.Ops).Pop()
 	layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints = layout.Exact(image.Pt(min(gtx.Dp(500), gtx.Constraints.Max.X-gtx.Dp(40)), min(gtx.Dp(540), gtx.Constraints.Max.Y-gtx.Dp(48))))
+		defer watchPopup(gtx, &s.popupContent, gtx.Constraints.Max)
 		return s.panel(gtx, func(gtx layout.Context) layout.Dimensions {
 			items := e.recipes
 			editing := e.modal == "Inventory"

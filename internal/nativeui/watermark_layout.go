@@ -266,6 +266,9 @@ func (s *shell) watermarkBlockPicker(gtx layout.Context) {
 	y := gtx.Constraints.Max.Y - gtx.Dp(36) - height + int((1-progress)*float32(gtx.Dp(8)))
 	offset := op.Offset(image.Pt(0, y)).Push(gtx.Ops)
 	defer offset.Pop()
+	if e.picker {
+		defer watchPopup(gtx, &s.popupContent, image.Pt(width, height+gtx.Dp(36)))
+	}
 	opacity := paint.PushOpacity(gtx.Ops, progress)
 	defer opacity.Pop()
 	fillRounded(gtx, image.Pt(width, height), 6, rgb(0x565656))

@@ -237,7 +237,7 @@ func (s *shell) generalDropdownField(gtx layout.Context, dropdown *generalDropdo
 				return s.generalSelectTrigger(gtx, dropdown)
 			}))
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(field),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if !dropdown.open {
@@ -251,6 +251,10 @@ func (s *shell) generalDropdownField(gtx layout.Context, dropdown *generalDropdo
 			openGtx.Constraints.Max.X = width
 			return s.generalDropdownMenu(openGtx, dropdown)
 		}))
+	if dropdown.open {
+		watchPopup(gtx, &s.popupContent, dims.Size)
+	}
+	return dims
 }
 
 func (s *shell) generalSelectTrigger(gtx layout.Context, dropdown *generalDropdown) layout.Dimensions {

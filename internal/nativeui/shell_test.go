@@ -3,13 +3,69 @@ package nativeui
 import (
 	"image"
 	"testing"
+	"time"
 
+	"gioui.org/f32"
 	"gioui.org/font"
+	"gioui.org/io/input"
+	"gioui.org/io/pointer"
 	"gioui.org/io/system"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
 )
+
+func TestPopupOutsideClick(t *testing.T) {
+	s := newShell(nil)
+	s.motion.enabled = false
+	s.selected = 2
+	s.craftUI.init()
+	s.craftUI.active = true
+	s.craftUI.open("Inventory", map[string]int64{"coconut": 5}, "")
+	var router input.Router
+	var ops op.Ops
+	frame := func() {
+		ops.Reset()
+		gtx := layout.Context{Now: time.Now(), Ops: &ops, Source: router.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(1040, 620))}
+		s.update(gtx)
+		s.layout(gtx)
+		router.Frame(&ops)
+	}
+	click := func(x, y float32) {
+		router.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(x, y)})
+		frame()
+		router.Queue(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: f32.Pt(x, y)})
+		frame()
+	}
+	frame()
+	click(400, 110)
+	if s.craftUI.modal == "" {
+		t.Fatal("inside click closed modal")
+	}
+	click(210, 30)
+	if s.craftUI.modal != "" || s.selected != 2 || len(s.craftUI.saved) != 0 {
+		t.Fatal("outside click failed or clicked through", s.craftUI.modal, s.selected)
+	}
+	s.selected = 3
+	s.configsUI.active = true
+	s.configsUI.loaded = true
+	s.configsUI.rows = []configRow{{profile: configProfile{Name: "Test.bssv"}}}
+	s.configsUI.rows[0].menu.Click()
+	frame()
+	if s.configsUI.menuIndex != 0 {
+		t.Fatal("menu did not open")
+	}
+	click(400, 500)
+	if s.configsUI.menuIndex != -1 {
+		t.Fatal("outside click did not dismiss actions")
+	}
+	s.configsUI.rows[0].menu.Click()
+	frame()
+	click(735, 250)
+	if s.configsUI.renameIndex != 0 {
+		t.Fatal("menu click did not enter rename")
+	}
+}
 
 func TestFontChoices(t *testing.T) {
 	faces, err := loadFontFaces()

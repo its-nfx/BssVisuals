@@ -722,9 +722,6 @@ func (s *shell) configsTable(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return s.configsTableRow(gtx, index)
 				}))
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return s.configsReveal(gtx, &e.rows[index].menuMotion, e.menuIndex == index && e.renameIndex != index && e.deleteIndex != index, func(gtx layout.Context) layout.Dimensions { return s.configsRowMenu(gtx, index) })
-			}))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
@@ -827,7 +824,12 @@ func (s *shell) configsTableRow(gtx layout.Context, index int) layout.Dimensions
 				return s.configsIconButton(gtx, &row.menu, icons.NavigationMoreHoriz, "Actions for "+row.profile.Name)
 			}))
 	}
-	return configColumns(gtx, size.Y, name, s.configText(formatProfileTime(row.profile.Modified), font.Normal, black.muted), s.configText(formatProfileSize(row.profile.Size), font.Normal, black.muted), actions)
+	dims := configColumns(gtx, size.Y, name, s.configText(formatProfileTime(row.profile.Modified), font.Normal, black.muted), s.configText(formatProfileSize(row.profile.Size), font.Normal, black.muted), actions)
+	progress := s.motion.presence(gtx, &row.menuMotion, e.menuIndex == index)
+	if progress > 0 {
+		s.configsRowMenu(gtx, index, size, progress)
+	}
+	return dims
 }
 
 func (s *shell) configsRenameRow(gtx layout.Context, row *configRow) layout.Dimensions {
@@ -873,24 +875,35 @@ func (s *shell) configsDeleteRow(gtx layout.Context, row *configRow) layout.Dime
 	})
 }
 
-func (s *shell) configsRowMenu(gtx layout.Context, index int) layout.Dimensions {
+func (s *shell) configsRowMenu(gtx layout.Context, index int, size image.Point, progress float32) {
 	row := &s.configsUI.rows[index]
-	return layout.Inset{Left: 14, Right: 10, Top: 8, Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, layout.Spacer{}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return s.configsMenuButton(gtx, &row.save, "Save", false)
-			}), gap(6),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return s.configsMenuButton(gtx, &row.rename, "Rename", false)
-			}), gap(6),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return s.configsMenuButton(gtx, &row.export, "Export", false)
-			}), gap(6),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return s.configsMenuButton(gtx, &row.deleteButton, "Delete", true)
-			}))
-	})
+	// Раскрываем панель влево от кнопки, не меняя высоту таблицы.
+	pad := gtx.Dp(5)
+	box := image.Pt(4*gtx.Dp(90)+2*pad, gtx.Dp(30)+2*pad)
+	right := size.X - gtx.Dp(48)
+	defer op.Offset(image.Pt(right-box.X, (size.Y-box.Y)/2)).Push(gtx.Ops).Pop()
+	if s.configsUI.menuIndex == index {
+		defer watchPopup(gtx, &s.popupContent, image.Pt(box.X+gtx.Dp(36), box.Y))
+	} else {
+		gtx = gtx.Disabled()
+	}
+	defer clip.Rect(image.Rect(box.X-int(float32(box.X)*progress), 0, box.X, box.Y)).Push(gtx.Ops).Pop()
+	defer paint.PushOpacity(gtx.Ops, progress).Pop()
+	fillRounded(gtx, box, 9, black.border)
+	paint.FillShape(gtx.Ops, black.raised, clip.UniformRRect(image.Rectangle{Max: box}.Inset(1), gtx.Dp(8)).Op(gtx.Ops))
+	defer op.Offset(image.Pt(pad, pad)).Push(gtx.Ops).Pop()
+	gtx.Constraints = layout.Exact(image.Pt(box.X-2*pad, box.Y-2*pad))
+	layout.Flex{}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return s.configsMenuButton(gtx, &row.save, "Save", false) }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return s.configsMenuButton(gtx, &row.rename, "Rename", false)
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return s.configsMenuButton(gtx, &row.export, "Export", false)
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return s.configsMenuButton(gtx, &row.deleteButton, "Delete", true)
+		}))
 }
 
 func (s *shell) configsMenuButton(gtx layout.Context, button *widget.Clickable, label string, danger bool) layout.Dimensions {
