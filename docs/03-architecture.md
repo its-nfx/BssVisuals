@@ -388,6 +388,8 @@ internal/webui/server.go               локальная страница, API 
 internal/webui/crafting.go             каталог, иконки и API расчёта крафта
 internal/webui/config.go               Current.bssv, профили и каталог изображений
 internal/webui/settings.js             WebUI-настройки и HUD editor
+internal/nativeui/crafting.go          расчёт через crafting.Calculate, инвентарь и сканер через локальный API
+internal/nativeui/crafting_layout.go   страница Gio, выбор рецепта и редактор инвентаря
 internal/webui/crafting.js             интерфейс калькулятора и пример инвентаря
 internal/webui/crafting.css             оформление вкладки Crafting Calculator
 internal/crafting/catalog.go            каталог, пример инвентаря и расчёт
