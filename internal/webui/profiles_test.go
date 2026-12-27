@@ -71,11 +71,11 @@ func TestProfilesInfoExportImport(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	list := info()
 	defaultItem, ok := find(list, defaultProfileName)
-	if !ok || defaultItem.Active || defaultItem.Size <= 0 || defaultItem.Modified <= 0 {
+	if !ok || !defaultItem.Active || defaultItem.Size <= 0 || defaultItem.Modified <= 0 {
 		t.Fatalf("default profile info = %+v, ok=%v, list=%+v", defaultItem, ok, list)
 	}
 	farmItem, ok := find(list, "Farm.bssv")
-	if !ok || !farmItem.Active || farmItem.Modified < defaultItem.Modified || farmItem.Size <= 0 {
+	if !ok || farmItem.Active || farmItem.Modified < defaultItem.Modified || farmItem.Size <= 0 {
 		t.Fatalf("farm profile info = %+v, ok=%v, list=%+v", farmItem, ok, list)
 	}
 
@@ -121,7 +121,7 @@ func TestProfilesInfoExportImport(t *testing.T) {
 	if err != nil || string(got) != string(importedData) {
 		t.Fatalf("imported file = %s, err=%v", got, err)
 	}
-	if session.ProfileName() != "Farm.bssv" {
+	if session.ProfileName() != defaultProfileName {
 		t.Fatalf("import changed active profile to %s", session.ProfileName())
 	}
 	importedItem, ok := find(info(), "Imported.bssv")

@@ -253,6 +253,10 @@ func (s *Session) saveProfile(path string) error {
 	if path == s.currentPath() {
 		config.ActiveProfile = s.activeProfile
 	}
+	return writeProfile(path, config)
+}
+
+func writeProfile(path string, config savedConfig) error {
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return err

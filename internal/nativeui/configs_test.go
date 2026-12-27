@@ -92,11 +92,11 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 	e.newName.SetText("Farm")
 	e.createButton.Click()
 	frame()
-	if r := row("Farm.bssv"); r == nil || !r.profile.Active {
+	if r := row("Farm.bssv"); r == nil || r.profile.Active {
 		t.Fatalf("created profile rows = %+v", e.rows)
 	}
-	if settings.ProfileName() != "Farm.bssv" {
-		t.Fatalf("active profile = %q, want Farm.bssv", settings.ProfileName())
+	if settings.ProfileName() != "Default.bssv" {
+		t.Fatalf("active profile = %q, want Default.bssv", settings.ProfileName())
 	}
 	if e.newOpen || e.newName.Text() != "" {
 		t.Fatal("New profile form did not close after create")

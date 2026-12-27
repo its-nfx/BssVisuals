@@ -12,7 +12,7 @@ import (
 	"unicode"
 )
 
-func (s *Session) registerProfiles(mux *http.ServeMux, updates chan<- struct{}, openFolder func(string) bool) {
+func (s *Session) registerProfiles(mux *http.ServeMux, updates chan<- struct{}, openFolder func(string) bool, defaults savedConfig) {
 	folder := s.profilesDir()
 	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, r *http.Request) {
 		if s.configDir == "" {
@@ -241,7 +241,9 @@ func (s *Session) registerProfiles(mux *http.ServeMux, updates chan<- struct{}, 
 				return
 			}
 			switch action {
-			case "create", "save":
+			case "create":
+				err = writeProfile(path, defaults)
+			case "save":
 				err = s.saveProfile(path)
 			case "delete":
 				err = os.Remove(path)
@@ -268,7 +270,7 @@ func (s *Session) registerProfiles(mux *http.ServeMux, updates chan<- struct{}, 
 			}
 			previousProfile := s.activeProfile
 			switch action {
-			case "create", "save":
+			case "save":
 				s.activeProfile = request.Name
 			case "delete":
 				if strings.EqualFold(s.activeProfile, request.Name) {

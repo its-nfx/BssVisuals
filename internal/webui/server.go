@@ -63,8 +63,14 @@ func Start(sticker string, logo []byte, top int32, updates chan<- struct{}, buil
 	}
 
 	mux := http.NewServeMux()
+	// Снимаем заводские настройки до загрузки Current.bssv и библиотеки.
+	defaults := s.snapshotConfig()
+	defaults.Blocks = appearance.DefaultBlocks()
+	if builtins["Photon Bee"] != "" {
+		defaults.Pinned = "Photon Bee"
+	}
 	s.registerLibrary(mux, builtins, updates)
-	s.registerProfiles(mux, updates, openFolder)
+	s.registerProfiles(mux, updates, openFolder, defaults)
 	s.registerCrafting(mux, openFolder)
 	s.loadUsage()
 	s.registerUsage(mux)

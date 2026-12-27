@@ -148,6 +148,17 @@ func TestSharedLibraryMigration(t *testing.T) {
 		t.Fatalf("changed image profile name = %s", name)
 	}
 	request("POST", "/api/profiles/create", `{"name":"Farm.bssv"}`, 204)
+	if session.ProfileName() != currentConfigName || session.LibrarySnapshot().Pinned != "custom-1" {
+		t.Fatal("creating a profile changed the live HUD")
+	}
+	fresh, err := os.ReadFile(filepath.Join(dir, "Profiles", "Farm.bssv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := decodeConfig(fresh); err != nil || cfg.Pinned != "Photon Bee" {
+		t.Fatalf("expected a fresh profile with Photon Bee, got %q: %v", cfg.Pinned, err)
+	}
+	request("POST", "/api/profiles/save", `{"name":"Farm.bssv"}`, 204)
 	if name := session.ProfileName(); name != "Farm.bssv" {
 		t.Fatalf("saved profile name = %s", name)
 	}
