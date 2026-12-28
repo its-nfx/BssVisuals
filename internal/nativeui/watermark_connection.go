@@ -13,9 +13,8 @@ import (
 	"bssvisuals/internal/webui"
 )
 
-// WatermarkConnection использует действующий локальный API для всех изменений.
-// Так WebUI и Gio разделяют проверку, сохранение и уведомления HUD.
 type WatermarkConnection struct {
+	*webui.Session
 	Read        func() appearance.Watermark
 	ReadLibrary func() webui.LibrarySnapshot
 	URL         string
@@ -51,11 +50,7 @@ func (c WatermarkConnection) send(method, path string, change any) (*http.Respon
 	}
 	req.Header.Set("Origin", c.URL)
 	req.Header.Set("Content-Type", "application/json")
-	client := nativeSettingsClient
-	if path == "/api/crafting/scan" {
-		client = &http.Client{Timeout: 85 * time.Second, Transport: nativeSettingsClient.Transport, CheckRedirect: nativeSettingsClient.CheckRedirect}
-	}
-	response, err := client.Do(req)
+	response, err := nativeSettingsClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("Could not connect to settings: %w", err)
 	}

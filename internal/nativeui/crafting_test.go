@@ -54,10 +54,10 @@ func TestCraftingNativeWorkflow(t *testing.T) {
 	})
 	s := newShell(nil)
 	s.motion.enabled = false
-	c := WatermarkConnection{URL: session.URL(), Read: session.Watermark}
+	c := WatermarkConnection{Session: session}
 	s.watermarkUI.connection = c
 	s.overviewUI.info.InventorySaved = session.InventorySavedAt
-	if err := c.request("POST", "/api/crafting/inventory", map[string]int64{"turpentine": 1}, nil); err != nil {
+	if err := c.SaveInventory(map[string]int64{"turpentine": 1}); err != nil {
 		t.Fatal(err)
 	}
 	s.selectTab(2)
@@ -123,8 +123,8 @@ func TestCraftingNativeWorkflow(t *testing.T) {
 	e.apply.Click()
 	frame()
 	frame()
-	var saved map[string]int64
-	if err := c.request("GET", "/api/crafting/inventory", nil, &saved); err != nil || len(saved) != 1 || saved["coconut"] != 213 || len(e.saved) != 1 {
+
+	if saved, err := c.Inventory(); err != nil || len(saved) != 1 || saved["coconut"] != 213 || len(e.saved) != 1 {
 		t.Fatal(saved, e.saved, err, e.validation)
 	}
 }

@@ -29,6 +29,7 @@ type Session struct {
 	defaultSticker   string
 	nextImageID      int
 	configDir        string
+	openFolder       func(string) bool
 	inventoryScanner InventoryScanner
 	inventoryScanMu  sync.Mutex
 	nativeOpener     func()
@@ -66,7 +67,7 @@ func Start(sticker string, top int32, updates chan<- struct{}, builtins map[stri
 	}
 	s.registerLibrary(mux, builtins, updates)
 	s.registerProfiles(mux, updates, openFolder, defaults)
-	s.registerCrafting(mux, openFolder)
+	s.openFolder = openFolder
 	s.loadUsage()
 	s.registerUsage(mux)
 	s.registerRobloxSync(mux)

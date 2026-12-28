@@ -4,8 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
+
 	"os"
 	"path/filepath"
 	"time"
@@ -31,145 +30,62 @@ func (s *Session) InventorySavedAt() time.Time {
 	return time.Time{}
 }
 
-func (s *Session) registerCrafting(mux *http.ServeMux, openFolder func(string) bool) {
-	mux.HandleFunc("POST /api/crafting/scan", s.scanCraftingInventory)
-	mux.HandleFunc("POST /api/crafting/open-scan-logs", func(w http.ResponseWriter, r *http.Request) {
-		if s.configDir == "" || openFolder == nil {
-			http.Error(w, "The scan logs folder is unavailable.", http.StatusServiceUnavailable)
-			return
-		}
-		folder := filepath.Join(s.configDir, "CraftingScanLogs")
-		if err := os.MkdirAll(folder, 0700); err != nil || !openFolder(folder) {
-			http.Error(w, "Could not open the scan logs folder.", http.StatusInternalServerError)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("GET /api/crafting/inventory", s.getCraftingInventory)
-	mux.HandleFunc("POST /api/crafting/inventory", s.saveCraftingInventory)
-	mux.HandleFunc("GET /api/crafting/catalog", func(w http.ResponseWriter, r *http.Request) {
-		recipes, err := crafting.Recipes()
-		if err != nil {
-			writeCraftingError(w, err)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(recipes)
-	})
-	mux.HandleFunc("GET /api/crafting/example-inventory", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(crafting.ExampleInventory())
-	})
-	mux.HandleFunc("GET /api/crafting/icons/{item}", func(w http.ResponseWriter, r *http.Request) {
-		data, ok := crafting.Icon(r.PathValue("item"))
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "image/webp")
-		w.Write(data)
-	})
-	mux.HandleFunc("POST /api/crafting/calculate", func(w http.ResponseWriter, r *http.Request) {
-		var request struct {
-			RecipeID  string           `json:"recipeId"`
-			Quantity  int64            `json:"quantity"`
-			Inventory map[string]int64 `json:"inventory"`
-		}
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF || request.Inventory == nil || len(request.Inventory) > 256 {
-			http.Error(w, "Invalid crafting calculation.", http.StatusBadRequest)
-			return
-		}
-		result, err := crafting.Calculate(request.RecipeID, request.Quantity, request.Inventory)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(result)
-	})
+func (s *Session) OpenScanLogs() error {
+	if s == nil || s.configDir == "" || s.openFolder == nil {
+		return fmt.Errorf("The scan logs folder is unavailable.")
+	}
+	folder := filepath.Join(s.configDir, "CraftingScanLogs")
+	if err := os.MkdirAll(folder, 0700); err != nil || !s.openFolder(folder) {
+		return fmt.Errorf("Could not open the scan logs folder.")
+	}
+	return nil
 }
 
-func (s *Session) scanCraftingInventory(w http.ResponseWriter, r *http.Request) {
-	var request struct{}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF {
-		http.Error(w, "Invalid inventory scan request.", http.StatusBadRequest)
-		return
-	}
+// ScanInventory сохраняет частичные результаты при отмене сканирования.
+func (s *Session) ScanInventory(ctx context.Context) (map[string]int64, error) {
 	s.mu.Lock()
 	scan := s.inventoryScanner
 	s.mu.Unlock()
 	if scan == nil {
-		http.Error(w, "The Roblox inventory scanner is unavailable.", http.StatusServiceUnavailable)
-		return
+		return nil, fmt.Errorf("The Roblox inventory scanner is unavailable.")
 	}
 	if !s.inventoryScanMu.TryLock() {
-		http.Error(w, "An inventory scan is already running.", http.StatusConflict)
-		return
+		return nil, fmt.Errorf("An inventory scan is already running.")
 	}
 	defer s.inventoryScanMu.Unlock()
-
-	// У обычных запросов WebUI короткий таймаут. Прокрутка списка занимает дольше.
-	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(80 * time.Second)); err != nil {
-		http.Error(w, "The inventory scan could not start.", http.StatusInternalServerError)
-		return
-	}
-	inventory, err := scan(r.Context())
-	if err != nil {
-		fmt.Printf("  [crafting] inventory scan: %v\n", err)
-		if len(inventory) == 0 {
-			http.Error(w, err.Error(), http.StatusConflict)
-			return
-		}
-		w.Header().Set("X-Inventory-Partial", "true")
-	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(inventory)
+	return scan(ctx)
 }
 
-func (s *Session) getCraftingInventory(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if s.configDir == "" {
-		json.NewEncoder(w).Encode(nil)
-		return
+func (s *Session) Inventory() (map[string]int64, error) {
+	if s == nil || s.configDir == "" {
+		return nil, nil
 	}
 	data, err := os.ReadFile(filepath.Join(s.configDir, "CraftingInventory.json"))
 	if os.IsNotExist(err) {
-		json.NewEncoder(w).Encode(nil)
-		return
+		return nil, nil
 	}
 	var inventory map[string]int64
 	if err != nil || json.Unmarshal(data, &inventory) != nil || !validCraftingInventory(inventory) {
-		http.Error(w, "Could not read the saved inventory.", http.StatusInternalServerError)
-		return
+		return nil, fmt.Errorf("Could not read the saved inventory.")
 	}
-	json.NewEncoder(w).Encode(inventory)
+	return inventory, nil
 }
 
-func (s *Session) saveCraftingInventory(w http.ResponseWriter, r *http.Request) {
-	var inventory map[string]int64
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
-	if decoder.Decode(&inventory) != nil || decoder.Decode(new(any)) != io.EOF || !validCraftingInventory(inventory) {
-		http.Error(w, "Invalid inventory counts.", http.StatusBadRequest)
-		return
+func (s *Session) SaveInventory(inventory map[string]int64) error {
+	if !validCraftingInventory(inventory) {
+		return fmt.Errorf("Invalid inventory counts.")
 	}
-	if s.configDir == "" {
-		http.Error(w, "The inventory folder is unavailable.", http.StatusServiceUnavailable)
-		return
+	if s == nil || s.configDir == "" {
+		return fmt.Errorf("The inventory folder is unavailable.")
 	}
 	data, err := json.MarshalIndent(inventory, "", "  ")
 	if err == nil {
 		err = writeConfigFile(filepath.Join(s.configDir, "CraftingInventory.json"), data)
 	}
 	if err != nil {
-		fmt.Printf("  [crafting] inventory save: %v\n", err)
-		http.Error(w, "Could not save inventory counts.", http.StatusInternalServerError)
-		return
+		return fmt.Errorf("Could not save inventory counts: %w", err)
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 func validCraftingInventory(inventory map[string]int64) bool {
@@ -192,9 +108,4 @@ func validCraftingInventory(inventory map[string]int64) bool {
 		}
 	}
 	return true
-}
-
-func writeCraftingError(w http.ResponseWriter, err error) {
-	fmt.Printf("  [crafting] recipe data unavailable: %v\n", err)
-	http.Error(w, "Crafting recipes are unavailable.", http.StatusInternalServerError)
 }

@@ -2,9 +2,9 @@ package nativeui
 
 import (
 	"bytes"
-	"encoding/json"
+	"context"
 	"fmt"
-	"net/http"
+
 	"sort"
 	"strconv"
 	"time"
@@ -177,23 +177,22 @@ func (e *craftEditor) draft() (map[string]int64, error) {
 	return counts, nil
 }
 
-// Запрос длится до 80 секунд. Обычные настройки сохраняют короткий таймаут.
 func (e *craftEditor) startScan(c WatermarkConnection) {
-	if !e.synced || e.pending != nil {
+	if !e.synced || e.pending != nil || c.Session == nil {
 		return
 	}
 	ch := make(chan scanResult, 1)
 	e.pending = ch
 	e.status = "Scanning… Keep Roblox in front and do not move the mouse. Press Esc to stop."
 	go func() {
-		var result scanResult
-		resp, err := c.send(http.MethodPost, "/api/crafting/scan", struct{}{})
-		if err == nil {
-			defer resp.Body.Close()
-			result.partial = resp.Header.Get("X-Inventory-Partial") == "true"
-			err = json.NewDecoder(resp.Body).Decode(&result.counts)
+		ctx, cancel := context.WithTimeout(context.Background(), 85*time.Second)
+		defer cancel()
+		counts, err := c.ScanInventory(ctx)
+		result := scanResult{counts: counts, err: err}
+		if err != nil && len(counts) > 0 {
+			result.partial = true
+			result.err = nil
 		}
-		result.err = err
 		ch <- result
 	}()
 }
@@ -245,7 +244,7 @@ func (s *shell) updateCraft(gtx layout.Context) {
 			if e.apply.Clicked(gtx) {
 				counts, err := e.draft()
 				if err == nil {
-					err = c.request("POST", "/api/crafting/inventory", counts, nil)
+					err = c.SaveInventory(counts)
 				}
 				if err != nil {
 					e.validation = err.Error()
@@ -278,8 +277,7 @@ func (s *shell) updateCraft(gtx layout.Context) {
 		if !e.active || !stamp.Equal(e.lastSaved) {
 			e.active = true
 			// Декодирование в старую карту оставило бы предметы другого аккаунта.
-			var fresh map[string]int64
-			if err := c.request("GET", "/api/crafting/inventory", nil, &fresh); err == nil {
+			if fresh, err := c.Inventory(); err == nil {
 				e.saved = fresh
 				e.lastSaved = stamp
 				e.calculate()
@@ -293,7 +291,7 @@ func (s *shell) updateCraft(gtx layout.Context) {
 		return
 	}
 	if e.logs.Clicked(gtx) {
-		if err := c.request("POST", "/api/crafting/open-scan-logs", struct{}{}, nil); err != nil {
+		if err := c.OpenScanLogs(); err != nil {
 			e.status = err.Error()
 		}
 	}
