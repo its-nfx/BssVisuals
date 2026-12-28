@@ -1,7 +1,6 @@
 package nativeui
 
 import (
-	"bssvisuals/internal/webui"
 	"bytes"
 	"context"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"bssvisuals/internal/appearance"
+	"bssvisuals/internal/appstate"
 	"bssvisuals/internal/crafting"
 	"gioui.org/io/key"
 	"gioui.org/layout"
@@ -178,7 +178,7 @@ func (e *craftEditor) draft() (map[string]int64, error) {
 	return counts, nil
 }
 
-func (e *craftEditor) startScan(c *webui.Session) {
+func (e *craftEditor) startScan(c *appstate.Session) {
 	if !e.synced || e.pending != nil || c == nil {
 		return
 	}

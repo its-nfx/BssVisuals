@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/webui"
+	"bssvisuals/internal/appstate"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -14,7 +14,7 @@ import (
 
 func TestGeneralSettings(t *testing.T) {
 	dir := t.TempDir()
-	settings := webui.New(100, nil, nil, dir, nil)
+	settings := appstate.New(100, nil, nil, dir, nil)
 
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
@@ -81,7 +81,7 @@ func TestGeneralSettings(t *testing.T) {
 		t.Fatalf("dropdown labels = font %q hud %q accent %q", e.font.value, e.hud.value, e.accent.value)
 	}
 
-	reopened := webui.New(100, nil, nil, dir, nil)
+	reopened := appstate.New(100, nil, nil, dir, nil)
 
 	got := reopened.Watermark()
 	if got.Font != "roboto" || got.BSSStyle || got.Accent != appearance.AccentMint {

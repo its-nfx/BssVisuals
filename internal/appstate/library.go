@@ -1,4 +1,4 @@
-package webui
+package appstate
 
 import (
 	"encoding/base64"
@@ -47,7 +47,7 @@ func (s *Session) initLibrary(builtins map[string]string) {
 	}
 	sort.Slice(s.images, func(i, j int) bool { return s.images[i].Name < s.images[j].Name })
 	if err := s.loadConfig(); err != nil {
-		fmt.Printf("  [webui] configuration unavailable, changes apply to this session: %v\n", err)
+		fmt.Printf("  [appstate] configuration unavailable, changes apply to this session: %v\n", err)
 		s.configDir = ""
 	}
 	s.chooseSticker()
@@ -129,7 +129,7 @@ func (s *Session) DeleteImage(id string) error {
 		if err := s.saveConfig(); err != nil {
 			s.images, s.pinnedImage, s.watermark.Sticker = previousImages, previousPinned, previousSticker
 			if rollbackErr := s.saveLibraryIndex(); rollbackErr != nil {
-				fmt.Printf("  [webui] could not restore library index: %v\n", rollbackErr)
+				fmt.Printf("  [appstate] could not restore library index: %v\n", rollbackErr)
 			}
 			return configError(err)
 		}
@@ -137,7 +137,7 @@ func (s *Session) DeleteImage(id string) error {
 
 	if s.configDir != "" && strings.HasPrefix(id, "custom-") {
 		if err := os.Remove(s.imagePath(id)); err != nil && !os.IsNotExist(err) {
-			fmt.Printf("  [webui] could not remove library file: %v\n", err)
+			fmt.Printf("  [appstate] could not remove library file: %v\n", err)
 		}
 	}
 	s.notifyHUD()

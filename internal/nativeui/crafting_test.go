@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/webui"
+	"bssvisuals/internal/appstate"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -44,7 +44,7 @@ func TestCraftingRecipeIcons(t *testing.T) {
 }
 
 func TestCraftingNativeWorkflow(t *testing.T) {
-	session := webui.New(100, nil, nil, t.TempDir(), nil)
+	session := appstate.New(100, nil, nil, t.TempDir(), nil)
 
 	session.SetInventoryScanner(func(context.Context) (map[string]int64, error) {
 		return map[string]int64{"coconut": 210}, errors.New("partial")

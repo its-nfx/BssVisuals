@@ -1,7 +1,6 @@
 package nativeui
 
 import (
-	"bssvisuals/internal/webui"
 	"embed"
 	"encoding/base64"
 	"fmt"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"bssvisuals/internal/appearance"
+	"bssvisuals/internal/appstate"
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -86,7 +86,7 @@ func (s *shell) updateBuffPanel(gtx layout.Context) {
 	if p == e.state.BuffPanel {
 		return
 	}
-	state, err := connection.UpdateHUD(webui.HUDChange{BuffPanel: &p})
+	state, err := connection.UpdateHUD(appstate.HUDChange{BuffPanel: &p})
 	if err != nil {
 		e.status = err.Error()
 		return

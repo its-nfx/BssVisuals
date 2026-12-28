@@ -60,7 +60,7 @@ func hudVisibleBuffRows(selection [appearance.BuffCount]bool) []hudBuffRow {
 			}
 			continue
 		}
-		// Без выбранных баффов WebUI показывает одну строку Precision как пример.
+		// Без выбранных баффов Gio показывает одну строку Precision как пример.
 		if i == hudBuffPreviewPrecisionRow {
 			rows = append(rows, row)
 		}
@@ -103,7 +103,7 @@ func hudClampPosition(value, limit int32) int32 {
 	return max(0, min(limit, value))
 }
 
-// resolvedHUDPosition повторяет выбор позиции редактора WebUI: позиция из
+// resolvedHUDPosition повторяет выбор позиции редактора Gio: позиция из
 // профиля или стандартная, затем ближайшая свободная точка вне красных зон.
 func resolvedHUDPosition(key string, state appearance.Watermark, size hudOverlaySize) hudPoint {
 	width, height := int32(appearance.HUDWidth), int32(appearance.HUDHeight)

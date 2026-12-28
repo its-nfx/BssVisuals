@@ -1,4 +1,4 @@
-package webui
+package appstate
 
 import (
 	"encoding/json"
@@ -30,7 +30,7 @@ func (s *Session) loadUsage() {
 	}
 	var saved map[string]uint64
 	if err != nil || json.Unmarshal(data, &saved) != nil {
-		fmt.Println("  [webui] could not read feature usage")
+		fmt.Println("  [appstate] could not read feature usage")
 		return
 	}
 	for feature, count := range saved {

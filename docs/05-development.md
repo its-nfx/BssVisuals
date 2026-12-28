@@ -5,8 +5,8 @@
 ```text
 cmd/bssvisuals/main.go                 вход, флаги, запуск
 internal/roblox/roblox.go              Find/Focus/ClientRect/PID
-internal/webui/server.go               локальный API и состояние Gio
-internal/webui/config.go               Current.bssv, профили и библиотека
+internal/appstate/session.go           состояние HUD и сеанса Gio
+internal/appstate/config.go               Current.bssv, профили и библиотека
 internal/nativeui/window_windows.go    обнаружение окна Gio и цикл событий
 internal/nativeui/shell.go              тема Black, шапка и навигация Gio
 internal/nativeui/pages.go              Overview и предварительные экраны

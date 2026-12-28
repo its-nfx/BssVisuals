@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"bssvisuals/internal/webui"
+	"bssvisuals/internal/appstate"
 	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
@@ -28,7 +28,7 @@ const (
 	configsHeaderSize = 36
 )
 
-type configProfile = webui.ProfileInfo
+type configProfile = appstate.ProfileInfo
 type configRow struct {
 	menuMotion, hoverMotion                                tween
 	profile                                                configProfile

@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"bssvisuals/internal/appearance"
+	"bssvisuals/internal/appstate"
 	"bssvisuals/internal/hud"
 	"bssvisuals/internal/indicator"
 	"bssvisuals/internal/overlay"
 	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/webui"
 	"bssvisuals/internal/winapi"
 )
 
@@ -213,7 +213,7 @@ func (c *syncController) Close() {
 	}
 }
 
-func runGameOverlays(parent context.Context, target uintptr, settings *webui.Session, hudUpdates chan struct{}, top int32, ready func()) {
+func runGameOverlays(parent context.Context, target uintptr, settings *appstate.Session, hudUpdates chan struct{}, top int32, ready func()) {
 	if parent.Err() != nil {
 		return
 	}

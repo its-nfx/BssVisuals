@@ -1,12 +1,12 @@
 package nativeui
 
 import (
-	"bssvisuals/internal/webui"
 	"image"
 	"image/color"
 	"math"
 
 	"bssvisuals/internal/appearance"
+	"bssvisuals/internal/appstate"
 	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/io/semantic"
@@ -111,7 +111,7 @@ func (s *shell) updateMiscPage(gtx layout.Context) {
 	state := s.watermarkUI.state
 	e.enabled = true
 	e.syncState(state)
-	var change webui.HUDChange
+	var change appstate.HUDChange
 	for _, dropdown := range []*generalDropdown{&e.font, &e.hud, &e.accent} {
 		if dropdown.disabled && dropdown.open {
 			dropdown.open = false
@@ -149,7 +149,7 @@ func (s *shell) updateMiscPage(gtx layout.Context) {
 			}
 		}
 	}
-	if change == (webui.HUDChange{}) {
+	if change == (appstate.HUDChange{}) {
 		return
 	}
 	updated, err := s.watermarkUI.connection.UpdateHUD(change)

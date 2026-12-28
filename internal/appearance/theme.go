@@ -1,6 +1,6 @@
 package appearance
 
-// AccentRGB задаёт общий цвет акцента WebUI и экранных элементов.
+// AccentRGB задаёт общий цвет акцента Gio и экранных элементов.
 func AccentRGB(name string) uint32 {
 	switch name {
 	case AccentMint:

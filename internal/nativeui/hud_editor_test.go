@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/webui"
+	"bssvisuals/internal/appstate"
 	"gioui.org/f32"
 	"gioui.org/io/input"
 	"gioui.org/io/pointer"
@@ -233,7 +233,7 @@ func TestHUDTransitionMotion(t *testing.T) {
 
 func TestHUDEditorSelector(t *testing.T) {
 	dir := t.TempDir()
-	settings := webui.New(100, nil, nil, dir, nil)
+	settings := appstate.New(100, nil, nil, dir, nil)
 
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
@@ -245,7 +245,7 @@ func TestHUDEditorSelector(t *testing.T) {
 		Constraints: layout.Exact(image.Pt(1040, 620)),
 	}
 	e := &s.hudUI
-	save := func(change webui.HUDChange) {
+	save := func(change appstate.HUDChange) {
 		t.Helper()
 		if _, err := settings.UpdateHUD(change); err != nil {
 			t.Fatal(err)
@@ -261,7 +261,7 @@ func TestHUDEditorSelector(t *testing.T) {
 		t.Fatalf("disabled Buff Panel changed selection to %q", e.selected)
 	}
 
-	save(webui.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true}})
+	save(appstate.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true}})
 	s.update(gtx)
 	e.buffTab.Click()
 	s.update(gtx)
@@ -269,7 +269,7 @@ func TestHUDEditorSelector(t *testing.T) {
 		t.Fatalf("selected after enabling and clicking Buff Panel = %q", e.selected)
 	}
 
-	save(webui.HUDChange{Visible: new(false)})
+	save(appstate.HUDChange{Visible: new(false)})
 	s.update(gtx)
 	if e.selected != hudOverlayBuff {
 		t.Fatalf("disabled Watermark did not hand selection to Buff Panel: %q", e.selected)
@@ -283,7 +283,7 @@ func TestHUDEditorSelector(t *testing.T) {
 		t.Fatalf("disabled Watermark click changed selection to %q", e.selected)
 	}
 
-	save(webui.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: false}})
+	save(appstate.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: false}})
 	s.update(gtx)
 	if e.selected != "" {
 		t.Fatalf("both disabled selection = %q, want empty", e.selected)
@@ -301,7 +301,7 @@ func TestHUDEditorSelector(t *testing.T) {
 		t.Fatal("disabled overlay save mutated state")
 	}
 
-	save(webui.HUDChange{Visible: new(true)})
+	save(appstate.HUDChange{Visible: new(true)})
 	s.update(gtx)
 	if e.selected != hudOverlayWatermark {
 		t.Fatalf("selection after re-enabling Watermark = %q", e.selected)
@@ -310,13 +310,13 @@ func TestHUDEditorSelector(t *testing.T) {
 		t.Fatalf("enabled/disabled order = %v", got)
 	}
 
-	save(webui.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true}})
+	save(appstate.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true}})
 	e.buffTab.Click()
 	s.update(gtx)
 	if e.selected != hudOverlayBuff {
 		t.Fatalf("selection after enabling Buff Panel = %q", e.selected)
 	}
-	save(webui.HUDChange{Visible: new(false), BuffPanel: &appearance.BuffPanelSettings{Enabled: false}})
+	save(appstate.HUDChange{Visible: new(false), BuffPanel: &appearance.BuffPanelSettings{Enabled: false}})
 	s.update(gtx)
 	if e.selected != "" {
 		t.Fatalf("both disabled selection = %q, want empty", e.selected)
@@ -328,11 +328,11 @@ func TestHUDEditorSelector(t *testing.T) {
 
 func TestHUDEditorSharedSettings(t *testing.T) {
 	dir := t.TempDir()
-	settings := webui.New(100, nil, nil, dir, nil)
+	settings := appstate.New(100, nil, nil, dir, nil)
 
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
-	if _, err := settings.UpdateHUD(webui.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true}}); err != nil {
+	if _, err := settings.UpdateHUD(appstate.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true}}); err != nil {
 		t.Fatal(err)
 	}
 	s.openFeature(1, "visuals/hud")
@@ -412,7 +412,7 @@ func TestHUDEditorSharedSettings(t *testing.T) {
 	}
 	expected := settings.Watermark()
 
-	reopened := webui.New(100, nil, nil, dir, nil)
+	reopened := appstate.New(100, nil, nil, dir, nil)
 
 	if got := reopened.Watermark(); got.Scale != expected.Scale || got.BuffOpacity != expected.BuffOpacity ||
 		got.WatermarkPosition != expected.WatermarkPosition ||
@@ -443,7 +443,7 @@ func TestHUDEditorLayout(t *testing.T) {
 
 func TestHUDOverlayDrag(t *testing.T) {
 	dir := t.TempDir()
-	settings := webui.New(100, nil, nil, dir, nil)
+	settings := appstate.New(100, nil, nil, dir, nil)
 
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
@@ -494,7 +494,7 @@ func TestHUDOverlayDrag(t *testing.T) {
 
 func TestHUDSliderPointer(t *testing.T) {
 	dir := t.TempDir()
-	settings := webui.New(100, nil, nil, dir, nil)
+	settings := appstate.New(100, nil, nil, dir, nil)
 
 	s := newShell(nil)
 	s.watermarkUI.connection = settings

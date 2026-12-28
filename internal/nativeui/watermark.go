@@ -1,7 +1,6 @@
 package nativeui
 
 import (
-	"bssvisuals/internal/webui"
 	"bytes"
 	"encoding/base64"
 	"fmt"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"bssvisuals/internal/appearance"
+	"bssvisuals/internal/appstate"
 	"gioui.org/gesture"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
@@ -43,7 +43,7 @@ type watermarkBlock struct {
 }
 
 type libraryControl struct {
-	item        webui.LibraryImage
+	item        appstate.LibraryImage
 	image       widget.Image
 	use, remove widget.Clickable
 }
@@ -54,7 +54,7 @@ type imageImportResult struct {
 }
 
 type watermarkEditor struct {
-	connection                                                     *webui.Session
+	connection                                                     *appstate.Session
 	chooseFile                                                     func() (string, error)
 	invalidate                                                     func()
 	importResult                                                   chan imageImportResult
@@ -157,7 +157,7 @@ func decodeWatermarkImage(src string) widget.Image {
 	return widget.Image{Src: paint.NewImageOp(img), Fit: widget.Contain, Position: layout.Center}
 }
 
-func (e *watermarkEditor) change(change webui.HUDChange) bool {
+func (e *watermarkEditor) change(change appstate.HUDChange) bool {
 	state, err := e.connection.UpdateHUD(change)
 	if err != nil {
 		e.status = err.Error()
@@ -177,7 +177,7 @@ func (e *watermarkEditor) move(from, to int) {
 	kind := blocks[from]
 	blocks = slices.Delete(blocks, from, from+1)
 	blocks = slices.Insert(blocks, to, kind)
-	if e.change(webui.HUDChange{Blocks: new(blocks)}) {
+	if e.change(appstate.HUDChange{Blocks: new(blocks)}) {
 		e.selected = kind
 	}
 }
@@ -218,7 +218,7 @@ func (e *watermarkEditor) saveText() {
 		e.text.SetText(e.state.Text)
 		return
 	}
-	if value != e.state.Text && !e.change(webui.HUDChange{Text: new(value)}) {
+	if value != e.state.Text && !e.change(appstate.HUDChange{Text: new(value)}) {
 		e.text.SetText(e.state.Text)
 	}
 }
@@ -335,7 +335,7 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 	editable := e.state.Visible
 	if e.visible.Clicked(gtx) {
 		e.saveText()
-		e.change(webui.HUDChange{Visible: new(!e.state.Visible)})
+		e.change(appstate.HUDChange{Visible: new(!e.state.Visible)})
 	}
 	editable = editable && e.state.Visible
 	if !e.state.Visible {
@@ -343,7 +343,7 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 		e.finishDrag(gtx, false)
 	}
 	if e.glow.Clicked(gtx) && editable {
-		e.change(webui.HUDChange{Glow: new(!e.state.Glow)})
+		e.change(appstate.HUDChange{Glow: new(!e.state.Glow)})
 	}
 	if e.add.Clicked(gtx) && editable {
 		if len(e.state.Blocks) < len(e.blocks) {
@@ -362,7 +362,7 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 		}
 		if b.add.Clicked(gtx) && editable && !slices.Contains(e.state.Blocks, b.kind) {
 			blocks := append(slices.Clone(e.state.Blocks), b.kind)
-			if e.change(webui.HUDChange{Blocks: new(blocks)}) {
+			if e.change(appstate.HUDChange{Blocks: new(blocks)}) {
 				e.selected = b.kind
 				e.picker = false
 			}
@@ -415,7 +415,7 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 		if blocks == nil {
 			blocks = []string{}
 		}
-		e.change(webui.HUDChange{Blocks: new(blocks)})
+		e.change(appstate.HUDChange{Blocks: new(blocks)})
 	}
 	if e.library.Clicked(gtx) {
 		e.libraryOpen = !e.libraryOpen

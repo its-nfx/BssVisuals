@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"bssvisuals/internal/webui"
+	"bssvisuals/internal/appstate"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -50,7 +50,7 @@ func TestConfigsTabOrder(t *testing.T) {
 
 func TestConfigsEditorSharedProfiles(t *testing.T) {
 	dir := t.TempDir()
-	settings := webui.New(100, nil, nil, dir, nil)
+	settings := appstate.New(100, nil, nil, dir, nil)
 
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
@@ -194,7 +194,7 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 
 func TestConfigsImportExport(t *testing.T) {
 	dir := t.TempDir()
-	settings := webui.New(100, nil, nil, dir, nil)
+	settings := appstate.New(100, nil, nil, dir, nil)
 
 	Dir := t.TempDir()
 	source := filepath.Join(Dir, "External.bssv")
@@ -274,13 +274,13 @@ func TestConfigsImportExport(t *testing.T) {
 	if err != nil || !strings.Contains(string(out), `"text"`) {
 		t.Fatalf("exported file: %v %q", err, out)
 	}
-	doc, err = webuiDecode(out)
+	doc, err = decodeProfile(out)
 	if err != nil || doc["version"] != float64(1) || !strings.Contains(string(out), `"text"`) {
 		t.Fatalf("exported profile invalid: %v %q", err, out)
 	}
 }
 
-func webuiDecode(data []byte) (map[string]any, error) {
+func decodeProfile(data []byte) (map[string]any, error) {
 	var doc map[string]any
 	err := json.Unmarshal(data, &doc)
 	return doc, err

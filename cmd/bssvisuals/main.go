@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"bssvisuals/internal/appearance"
+	"bssvisuals/internal/appstate"
 	"bssvisuals/internal/hud"
 	"bssvisuals/internal/indicator"
 	"bssvisuals/internal/inventoryscan"
 	"bssvisuals/internal/nativeui"
 	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/webui"
 	"bssvisuals/internal/winapi"
 	"gioui.org/app"
 )
@@ -58,12 +58,12 @@ func run() {
 	configDir := ""
 	if dir, err := os.UserConfigDir(); err == nil {
 		configDir = filepath.Join(dir, "BssVisuals")
-		if err := webui.PrepareConfigDir(configDir); err != nil {
-			fmt.Printf("  [webui] configuration folder unavailable: %v\n", err)
+		if err := appstate.PrepareConfigDir(configDir); err != nil {
+			fmt.Printf("  [appstate] configuration folder unavailable: %v\n", err)
 			configDir = ""
 		}
 	} else {
-		fmt.Printf("  [webui] configuration folder unavailable: %v\n", err)
+		fmt.Printf("  [appstate] configuration folder unavailable: %v\n", err)
 	}
 	hudUpdates := make(chan struct{}, 1)
 	trayExit, stopTray, err := winapi.StartTray()
@@ -72,7 +72,7 @@ func run() {
 	} else {
 		defer stopTray()
 	}
-	settings := webui.New(int32(*hudTop), hudUpdates, hud.Stickers(), configDir, winapi.OpenFolder)
+	settings := appstate.New(int32(*hudTop), hudUpdates, hud.Stickers(), configDir, winapi.OpenFolder)
 	settings.SetSessionStarted(0)
 	controller := newSyncController(roblox.Find, robloxWindowExists, func(ctx context.Context, target uintptr, ready func()) {
 		runGameOverlays(ctx, target, settings, hudUpdates, int32(*hudTop), ready)

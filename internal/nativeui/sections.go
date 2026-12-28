@@ -233,9 +233,6 @@ func (s *shell) sectionButton(gtx layout.Context, item *sectionLink, selected, i
 
 func (s *shell) sectionPreview(gtx layout.Context, section *sectionLink) layout.Dimensions {
 	status := "Coming soon"
-	if section.id != "" {
-		status = "Available in WebUI"
-	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

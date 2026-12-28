@@ -1,4 +1,4 @@
-package webui
+package appstate
 
 import (
 	"encoding/json"

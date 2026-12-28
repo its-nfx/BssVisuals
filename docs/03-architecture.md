@@ -4,7 +4,7 @@
 
 ```text
 cmd/bssvisuals/main.go (Windows GUI subsystem)
-  ├─ DPI awareness / webui.Start / winapi.StartTray
+  ├─ DPI awareness / appstate.New / winapi.StartTray
   ├─ nativeui.Window.Open (Gio + Debug Panel)
   └─ syncController
        ├─ roblox.Find / IsWindow → текущее состояние Roblox Sync
@@ -14,12 +14,12 @@ cmd/bssvisuals/main.go (Windows GUI subsystem)
             ├─ overlay.RunPrecision (детектор баффов)
             └─ hud.Run (общий WebView2 для Watermark и Buff Panel)
 
-Gio / локальный API → appearance.Watermark (общие настройки)
-Gio / локальный API → syncController (состояние и включение)
-локальный API → crafting.Calculate / активная игровая сессия для сканирования
+Gio → appstate.Session → appearance.Watermark (общие настройки)
+Gio → syncController (состояние и включение)
+Gio → crafting.Calculate / активная игровая сессия для сканирования
 ```
 
-Gio и локальный API запускаются независимо от наличия Roblox. При выключении Sync или уничтожении HWND контроллер отменяет игровые горутины и обнуляет таймер сеанса. Закрытие основного Gio-окна, запрос API на выход или пункта трея завершает приложение.
+Gio запускается независимо от наличия Roblox. При выключении Sync или уничтожении HWND контроллер отменяет игровые горутины и обнуляет таймер сеанса. Закрытие основного окна Gio или выход через трей завершает приложение.
 
 ## Пакеты
 
@@ -27,7 +27,7 @@ Gio и локальный API запускаются независимо от �
 |---|---|
 | `cmd/bssvisuals` | Точка входа, флаги, запуск UI/оверлеев, watchdog и выход |
 | `internal/roblox` | Поиск окна Roblox, фокус/restore, клиентский прямоугольник, PID |
-| `internal/webui` | Локальный HTTP API, состояние, конфиги, профили и библиотека изображений |
+| `internal/appstate` | Состояние, конфиги, профили и библиотека изображений |
 | `internal/nativeui` | Основное окно Gio и Debug Panel в том же процессе, отдельные циклы событий, верхняя навигация, Overview, редакторы Watermark, Buff Panel, HUD Editor и предварительные экраны |
 
 Overview получает начало сеанса из настроек сеанса и время последнего сохранения
@@ -45,10 +45,10 @@ Gio передаёт сведения об открытии раздела на�
 правой области. Смена верхней вкладки использует анимацию всей страницы.
 
 `internal/nativeui/watermark.go` и `watermark_layout.go` отвечают за Builder,
-Properties, переключатели и нативный предпросмотр. `WatermarkConnection`
+Properties, переключатели и нативный предпросмотр. Gio
 получает снимки текущих настроек и библиотеки через `Session.Watermark` и
-`Session.LibrarySnapshot`, а изменения отправляет по существующим loopback
-маршрутам `/api/watermark` и `/api/library`, с теми же правилами проверки,
+`Session.LibrarySnapshot`, а изменения передаёт методам `UpdateHUD`, `UploadImage`,
+`PinImage` и `DeleteImage` с сохранением правил проверки,
 сохранения и уведомления HUD. `winapi.ChooseImageFile` открывает системный
 диалог для импорта изображения. Диалог и чтение файла выполняются в отдельной
 горутине, результат обрабатывается в цикле Gio, который остаётся доступен для
@@ -57,7 +57,7 @@ Properties, переключатели и нативный предпросмо�
 
 `internal/nativeui/buff_panel.go` реализует рабочую страницу Buff Panel Gio. Она
 читает `Session.Watermark` и записывает `buffPanel` через действующий
-`PUT /api/watermark`; предпросмотр использует встроенные иконки и пример таймеров.
+`Session.UpdateHUD`; предпросмотр использует встроенные иконки и пример таймеров.
 
 `internal/nativeui/hud_editor*.go` реализует страницу `Visuals → HUD Editor` Gio.
 Геометрия и проверка позиций: эталонная сцена `1920×1080`,
@@ -65,7 +65,7 @@ Properties, переключатели и нативный предпросмо�
 размер ватермарки измеряется по её нативному предпросмотру, а Buff Panel — по
 `BuffPanelWidth`, `BuffRowHeight`, `BuffPanelBaseScale` и видимым строкам.
 Координаты и параметры размера/непрозрачности сохраняются через общий
-`PUT /api/watermark` локального API.
+`Session.UpdateHUD`.
 Страница Gio состоит из карточки выбора `Watermark` / `Buff Panel` с
 анимированным выделением активной кнопки и двух адаптивных колонок одинаковой
 высоты: `HUD Preview` (`60%`) и `Properties` (`40%`). Слайдеры `Properties`
@@ -83,14 +83,13 @@ Properties, переключатели и нативный предпросмо�
 слайдеры фиксируют изменения при отпускании, Enter или потере фокуса.
 `internal/nativeui/general.go` реализует `Visuals → Misc` Gio (бывший
 `Visuals → General` WebUI): выпадающие списки шрифта, `HUD style` и акцентной
-темы. Выбор сохраняется через `PUT /api/watermark`; при `BSS Style` список
+темы. Выбор сохраняется через `Session.UpdateHUD`; при `BSS Style` список
 акцента недоступен.
 `internal/nativeui/configs.go` реализует вкладку `Configs` Gio: профили
 `.bssv`, активный профиль, поиск, создание, загрузку, сохранение,
 переименование, удаление и импорт/экспорт через системные диалоги
 `internal/winapi/file_dialog_windows.go`. Метаданные и содержимое профилей
-предоставляют `GET /api/profiles/info`, `GET /api/profiles/export` и
-`POST /api/profiles/import` в `internal/webui/profiles.go`.
+обрабатывают методы `Profiles`, `ExportProfile` и `ImportProfile` в `internal/appstate/profiles.go`.
 | `internal/crafting` | Встроенные рецепты, иконки и рекурсивный расчёт материалов |
 | `internal/inventoryscan` | Захват видимого окна Roblox и распознавание материалов каталога |
 | `internal/appearance` | Настройки ватермарки/Buff Panel, размеры, темы, шрифты, координаты и защищённые зоны |
@@ -102,9 +101,9 @@ Properties, переключатели и нативный предпросмо�
 ## Последовательность запуска
 
 1. `flag.Parse`, `--version`, DPI awareness; демо-режимы выполняются отдельно.
-2. Локальный сервер API и профиль готовятся до поиска Roblox. Gio использует URL сервера для запросов к API. `nativeui.Window.Open` открывает Gio и Debug Panel без запуска браузера. Сборка использует `-H windowsgui`.
+2. `appstate.New` загружает профиль до поиска Roblox. Gio получает указатель на сеанс без запуска HTTP-сервера. `nativeui.Window.Open` открывает Gio и Debug Panel без запуска браузера. Сборка использует `-H windowsgui`.
 3. `syncController` проверяет HWND каждые 500 мс. При отсутствии игры выполняет `roblox.Find` с этим интервалом, при наличии — раз в 15 секунд. Один постоянный callback EnumWindows и callbacks оконных событий используются повторно.
-4. Gio читает `State` и вызывает `SetEnabled`; API поддерживает `GET` / `PUT /api/roblox-sync`. `SyncConnecting` запускает отдельную отменяемую сессию `runGameOverlays`.
+4. Gio читает `State` и вызывает `SetEnabled`. `SyncConnecting` запускает отдельную отменяемую сессию `runGameOverlays`.
 5. Первый кадр HUD вызывает `OnReady`. Состояние меняется на `SyncActive`, `Session.SetSessionStarted` начинает отсчёт. Фокус текущего приложения восстанавливается после создания WebView2, а HUD виден только при foreground Roblox.
 6. Отключение, закрытие Roblox или выход приложения отменяют контекст. `hud.Run`, `indicator.Run`, детектор и активный сканер получают сигнал остановки. Новый Sync создаётся после завершения предыдущих игровых горутин.
 
@@ -146,7 +145,7 @@ Properties, переключатели и нативный предпросмо�
 
 Для пользовательских позиций `appearance.HUDPlacement` масштабирует координаты
 из эталона 1920×1080 под текущий клиент. Ватермарка и панель баффов используют
-тот же набор защищённых прямоугольников, который доступен через `/api/hud-layout`.
+тот же набор защищённых прямоугольников, который определён в `appearance.HUDZones`.
 Горизонтальная привязка `centerX` пересчитывает X по фактической ширине кадра;
 в защищённых зонах приоритет отдаётся ближайшему свободному положению по той же оси.
 
@@ -175,7 +174,7 @@ WebView2 не готов, работает прежний GDI-рендерер. 
 ### Поток данных
 
 ```text
-Gio → PUT /api/watermark → appearance.Watermark.BuffPanel
+Gio → Session.UpdateHUD → appearance.Watermark.BuffPanel
                                          ↓
 overlay.RunPrecision ← current settings callback
   → BitBlt верхней полосы клиентского окна Roblox
@@ -226,7 +225,7 @@ Mother Bear и Science Bear используют отдельные цветов
 выбирает все пять категорий, `White` — все кроме Red Boost.
 При загрузке старого профиля сохраняется выбор баффов, а `mode` приводится к
 `dynamic`. Поле сохраняется в JSON только для совместимости с предыдущей сборкой;
-из модели работающей панели и локального API оно удалено.
+из модели работающей панели оно удалено.
 
 `appearance.HUDPlacement` размещает панель по `BuffPosition`, масштабируя
 координаты эталона `1920×1080` под текущую клиентскую область и избегая
@@ -362,10 +361,10 @@ Buff:   x = client.X + buffPosition.X * client.W / 1920
 ```text
 cmd/bssvisuals/main.go                 вход, флаги, запуск
 internal/roblox/roblox.go              Find/Focus/ClientRect/PID
-internal/webui/server.go               локальный API и состояние Gio
-internal/webui/crafting.go             каталог, иконки и API расчёта крафта
-internal/webui/config.go               Current.bssv, профили и каталог изображений
-internal/nativeui/crafting.go          расчёт через crafting.Calculate, инвентарь и сканер через локальный API
+internal/appstate/session.go           состояние HUD и сеанса Gio
+internal/appstate/crafting.go          сканирование и сохранение инвентаря
+internal/appstate/config.go               Current.bssv, профили и каталог изображений
+internal/nativeui/crafting.go          расчёт через crafting.Calculate, инвентарь и сканер через appstate.Session
 internal/nativeui/crafting_layout.go   страница Gio, выбор рецепта и редактор инвентаря
 internal/crafting/catalog.go            каталог, пример инвентаря и расчёт
 internal/crafting/recipes.json          встроенные рецепты

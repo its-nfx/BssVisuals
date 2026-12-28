@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"bssvisuals/internal/webui"
+	"bssvisuals/internal/appstate"
 	"gioui.org/f32"
 	"gioui.org/io/input"
 	"gioui.org/io/pointer"
@@ -28,7 +28,7 @@ func TestWatermarkBuilderSharedSettings(t *testing.T) {
 	sticker := "data:image/webp;base64," + base64.StdEncoding.EncodeToString(logo)
 	dir := t.TempDir()
 	updates := make(chan struct{}, 1)
-	session := webui.New(100, updates, map[string]string{"Bee": sticker}, dir, nil)
+	session := appstate.New(100, updates, map[string]string{"Bee": sticker}, dir, nil)
 
 	s := newShell(logo)
 	e := &s.watermarkUI
@@ -176,7 +176,7 @@ func TestWatermarkBuilderSharedSettings(t *testing.T) {
 		t.Fatal("HUD update missing")
 	}
 
-	reopened := webui.New(100, nil, map[string]string{"Bee": sticker}, dir, nil)
+	reopened := appstate.New(100, nil, map[string]string{"Bee": sticker}, dir, nil)
 
 	got := reopened.Watermark()
 	if got.Text != "Native test" || !got.Glow || !got.Visible || !slices.Equal(got.Blocks, []string{"text", "image"}) {

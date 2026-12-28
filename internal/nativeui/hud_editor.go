@@ -1,7 +1,6 @@
 package nativeui
 
 import (
-	"bssvisuals/internal/webui"
 	"fmt"
 	"image"
 	"image/color"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"bssvisuals/internal/appearance"
+	"bssvisuals/internal/appstate"
 	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/gesture"
@@ -429,7 +429,7 @@ func (s *shell) updateHUDSlider(gtx layout.Context, slider *hudSlider, field str
 	}
 	if slider.interacting || slider.dirty {
 		if value != saved {
-			var change webui.HUDChange
+			var change appstate.HUDChange
 			switch field {
 			case "scale":
 				change.Scale = &value
@@ -579,7 +579,7 @@ func (s *shell) saveHUDPosition(key string, point hudPoint) bool {
 	e.setStatus(hudPlacementSaving, false)
 	centerX := point.X == (appearance.HUDWidth-size.W)/2
 	pos := &appearance.HUDPosition{Custom: true, X: point.X, Y: point.Y, CenterX: centerX}
-	var change webui.HUDChange
+	var change appstate.HUDChange
 	if key == hudOverlayBuff {
 		change.BuffPosition = pos
 	} else {

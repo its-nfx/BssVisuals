@@ -2,7 +2,7 @@ package nativeui
 
 import (
 	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/webui"
+	"bssvisuals/internal/appstate"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -13,7 +13,7 @@ import (
 
 func TestBuffPanelEditorSharedSettings(t *testing.T) {
 	dir := t.TempDir()
-	settings := webui.New(100, nil, nil, dir, nil)
+	settings := appstate.New(100, nil, nil, dir, nil)
 
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
@@ -59,7 +59,7 @@ func TestBuffPanelEditorSharedSettings(t *testing.T) {
 		t.Fatalf("hidden setting changed while disabled: %+v", p)
 	}
 
-	reopened := webui.New(100, nil, nil, dir, nil)
+	reopened := appstate.New(100, nil, nil, dir, nil)
 
 	if got := reopened.Watermark().BuffPanel; got != p {
 		t.Fatalf("reopened %+v want %+v", got, p)

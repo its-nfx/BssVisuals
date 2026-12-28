@@ -8,7 +8,7 @@ const (
 	SyncDisconnecting = "disconnecting"
 )
 
-// RobloxSyncState — состояние игрового подключения, одинаковое в Gio и WebUI.
+// RobloxSyncState — состояние игрового подключения, для Gio.
 type RobloxSyncState struct {
 	Status  string `json:"status"`
 	Started int64  `json:"started"`
