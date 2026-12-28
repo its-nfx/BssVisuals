@@ -7,6 +7,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"golang.org/x/exp/shiny/materialdesign/icons"
 )
 
 func (s *shell) page(gtx layout.Context) layout.Dimensions {
@@ -46,6 +47,25 @@ func (s *shell) pageFor(gtx layout.Context, index, section int, interactive bool
 			switch index {
 			case 0:
 				return s.overview(gtx, interactive)
+			case 4:
+				if !interactive || s.openDebugPanel == nil {
+					gtx = gtx.Disabled()
+				}
+				return s.panel(gtx, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return s.label(gtx, "Debug Panel", 16, font.Bold, black.text)
+								}), gap(4),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return s.label(gtx, "Preview fonts and adjust interface animations in real time.", 13, font.Normal, black.muted)
+								}))
+						}), gap(16),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return s.configsButton(gtx, &s.debugButton, icons.ActionOpenInNew, "Open Debug Panel", false)
+						}))
+				})
 			default:
 				return s.panel(gtx, func(gtx layout.Context) layout.Dimensions {
 					return s.label(gtx, "Coming soon", 14, font.Medium, black.muted)

@@ -55,6 +55,8 @@ type tab struct {
 }
 
 type shell struct {
+	debugButton                widget.Clickable
+	openDebugPanel             func()
 	modalShield                widget.Clickable
 	popupWindow, popupContent  byte
 	theme                      *material.Theme
@@ -150,6 +152,9 @@ func (s *shell) update(gtx layout.Context) system.Action {
 		}
 	}
 	s.updateOverview(gtx)
+	if s.debugButton.Clicked(gtx) && s.selected == 4 && s.openDebugPanel != nil {
+		s.openDebugPanel()
+	}
 	s.updateSections(gtx)
 	if s.selected == 2 && s.sectionSelection[2] == 0 {
 		s.updateCraft(gtx)

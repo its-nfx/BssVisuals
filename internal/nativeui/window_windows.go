@@ -43,6 +43,16 @@ func (w *Window) Open() {
 	} else if w.hwnd != 0 {
 		raiseWindow(w.hwnd)
 	}
+	w.openDebugPanelLocked()
+}
+
+func (w *Window) openDebugPanel() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.openDebugPanelLocked()
+}
+
+func (w *Window) openDebugPanelLocked() {
 	if w.tester == nil {
 		w.tester = new(app.Window)
 		w.paired = false
@@ -75,6 +85,7 @@ func (w *Window) run(window *app.Window) {
 	window.Option(app.Title("BSS Visuals · Native UI (Beta)"), app.Size(1040, 620),
 		app.MinSize(nativeMinWidth, 480), app.Decorated(false))
 	ui := newShell(w.logo)
+	ui.openDebugPanel = w.openDebugPanel
 	ui.startOpening = true
 	ui.overviewUI.info = w.overview
 	ui.watermarkUI.connection = w.watermark

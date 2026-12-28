@@ -11,6 +11,30 @@ import (
 	"gioui.org/unit"
 )
 
+func TestMiscDebugPanel(t *testing.T) {
+	s := newShell(nil)
+	opens := 0
+	s.openDebugPanel = func() { opens++ }
+	s.selectTab(4)
+	for _, width := range []int{900, 1040} {
+		gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1},
+			Constraints: layout.Constraints{Max: image.Pt(width-48, 2000)}}
+		dims := s.page(gtx)
+		t.Logf("Misc at %d dp: %v dp", width, dims.Size)
+		if dims.Size.X != width-48 || dims.Size.Y > 480-int(headerHeight)-46 {
+			t.Fatalf("unexpected Misc size: %v", dims.Size)
+		}
+		s.debugButton.Click()
+		s.update(gtx)
+	}
+	s.selectTab(0)
+	s.debugButton.Click()
+	s.update(layout.Context{})
+	if opens != 2 {
+		t.Fatalf("expected two debug panel requests, got %d", opens)
+	}
+}
+
 func TestOverviewLayout(t *testing.T) {
 	s := newShell(nil)
 	var ops op.Ops
