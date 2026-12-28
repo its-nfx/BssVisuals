@@ -107,7 +107,6 @@ func run() {
 		ReadRobloxSync: controller.State, SetRobloxSync: controller.SetEnabled, Exit: settings.RequestExit,
 	}, nativeui.WatermarkConnection{Read: settings.Watermark, ReadLibrary: settings.LibrarySnapshot, URL: settings.URL()})
 	settings.SetNativeOpener(nativeWindow.Open)
-	winapi.OpenBrowser(settings.URL())
 	nativeWindow.Open()
 	select {
 	case <-trayExit:

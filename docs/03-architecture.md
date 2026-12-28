@@ -102,7 +102,7 @@ Properties, переключатели и нативный предпросмо�
 ## Последовательность запуска
 
 1. `flag.Parse`, `--version`, DPI awareness; демо-режимы выполняются отдельно.
-2. WebUI и профиль готовятся до поиска Roblox. `nativeui.Window.Open` открывает Gio и Debug Panel; сборка использует `-H windowsgui`.
+2. Локальный сервер WebUI и профиль готовятся до поиска Roblox. Gio использует URL сервера для запросов к API. `nativeui.Window.Open` открывает Gio и Debug Panel без запуска браузера. Сборка использует `-H windowsgui`.
 3. `syncController` проверяет HWND каждые 500 мс. При отсутствии игры выполняет `roblox.Find` с этим интервалом, при наличии — раз в 15 секунд. Один постоянный callback EnumWindows и callbacks оконных событий используются повторно.
 4. Gio читает `State` и вызывает `SetEnabled`; WebUI использует `GET` / `PUT /api/roblox-sync`. `SyncConnecting` запускает отдельную отменяемую сессию `runGameOverlays`.
 5. Первый кадр HUD вызывает `OnReady`. Состояние меняется на `SyncActive`, `Session.SetSessionStarted` начинает отсчёт. Фокус текущего приложения восстанавливается после создания WebView2, а HUD виден только при foreground Roblox.
