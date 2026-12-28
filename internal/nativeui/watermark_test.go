@@ -28,7 +28,7 @@ func TestWatermarkBuilderSharedSettings(t *testing.T) {
 	sticker := "data:image/webp;base64," + base64.StdEncoding.EncodeToString(logo)
 	dir := t.TempDir()
 	updates := make(chan struct{}, 1)
-	session, err := webui.Start("", logo, 100, updates, map[string]string{"Bee": sticker}, dir, nil)
+	session, err := webui.Start("", 100, updates, map[string]string{"Bee": sticker}, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestWatermarkBuilderSharedSettings(t *testing.T) {
 		t.Fatal("HUD update missing")
 	}
 	session.Close()
-	reopened, err := webui.Start("", logo, 100, nil, map[string]string{"Bee": sticker}, dir, nil)
+	reopened, err := webui.Start("", 100, nil, map[string]string{"Bee": sticker}, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

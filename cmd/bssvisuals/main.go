@@ -72,7 +72,7 @@ func run() {
 	} else {
 		defer stopTray()
 	}
-	settings, err := webui.Start("", hud.Logo(), int32(*hudTop), hudUpdates, hud.Stickers(), configDir, winapi.OpenFolder)
+	settings, err := webui.Start("", int32(*hudTop), hudUpdates, hud.Stickers(), configDir, winapi.OpenFolder)
 	if err != nil {
 		fmt.Printf("  [webui] settings unavailable: %v\n", err)
 		return

@@ -479,7 +479,7 @@ func buildHTML(sticker string, buffs *BuffSource) (string, error) {
 		"{{RENDERER}}", appearance.BlockRenderer,
 		"{{WATERMARK_CSS}}", appearance.WatermarkCSS,
 		"{{INTER}}", base64.StdEncoding.EncodeToString(appearance.Inter),
-		"{{FONTS}}", appearance.FontCSS(true),
+		"{{FONTS}}", appearance.FontCSS(),
 		"{{BUFF_CSS}}", string(buffCSS),
 		"{{BUFF_JS}}", string(buffJS),
 		"{{BUFF_ICONS}}", string(iconJSON),

@@ -5,9 +5,8 @@
 ```text
 cmd/bssvisuals/main.go                 вход, флаги, запуск
 internal/roblox/roblox.go              Find/Focus/ClientRect/PID
-internal/webui/server.go               локальная страница, API и состояние
+internal/webui/server.go               локальный API и состояние Gio
 internal/webui/config.go               Current.bssv, профили и библиотека
-internal/webui/settings.js             WebUI и HUD editor
 internal/nativeui/window_windows.go    обнаружение окна Gio и цикл событий
 internal/nativeui/shell.go              тема Black, шапка и навигация Gio
 internal/nativeui/pages.go              Overview и предварительные экраны
@@ -74,7 +73,7 @@ hudTop := flag.Int("hud-top", appearance.DefaultWatermarkTop, "watermark top off
 
 - `--hud-top` задаёт начальную позицию по Y; пользовательские X/Y из профиля
   имеют приоритет.
-- Редактор позиции — `Visuals → HUD Editor` в WebUI и `Visuals → HUD Editor` в
+- Редактор позиции — `Visuals → HUD Editor` в
   Gio (`internal/nativeui/hud_editor*.go`): перетаскивание и целочисленные
   X/Y на эталоне `1920×1080`. Обе панели имеют независимые координаты. В Gio
   клавиатурное перемещение стрелками и `Shift` не поддерживается.
@@ -145,7 +144,7 @@ hudTop := flag.Int("hud-top", appearance.DefaultWatermarkTop, "watermark top off
 Реализация: `internal/overlay/precision_windows.go` и
 `internal/overlay/boost_detection.go`.
 
-- Цикл запускается только при наличии WebUI-настроек, работает каждые `200 мс`
+- Цикл запускается только при наличии настроек HUD, работает каждые `200 мс`
   и использует `BitBlt` для снимка верхней части клиентского окна Roblox.
 - Настройки читаются через callback; выбранный набор `BuffPanelSettings`
   определяет, какие детекторы запускать.
@@ -188,7 +187,7 @@ $p = New-Object W+POINT; [W]::ClientToScreen($h, [ref]$p) | Out-Null
 ```
 
 Для скриншота области используй `System.Drawing.Bitmap` + `Graphics.CopyFromScreen`.
-После теста закрой приложение из WebUI или через Photon Bee в трее и проверь
+После теста закрой приложение из Gio или через Photon Bee в трее и проверь
 `Get-Process BssVisuals`.
 
 ## Подводные камни

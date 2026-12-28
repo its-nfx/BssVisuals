@@ -233,7 +233,7 @@ func TestHUDTransitionMotion(t *testing.T) {
 
 func TestHUDEditorSelector(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", nil, 100, nil, nil, dir, nil)
+	settings, err := webui.Start("", 100, nil, nil, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +332,7 @@ func TestHUDEditorSelector(t *testing.T) {
 
 func TestHUDEditorSharedSettings(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", nil, 100, nil, nil, dir, nil)
+	settings, err := webui.Start("", 100, nil, nil, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -420,7 +420,7 @@ func TestHUDEditorSharedSettings(t *testing.T) {
 	}
 	expected := settings.Watermark()
 	settings.Close()
-	reopened, err := webui.Start("", nil, 100, nil, nil, dir, nil)
+	reopened, err := webui.Start("", 100, nil, nil, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -454,7 +454,7 @@ func TestHUDEditorLayout(t *testing.T) {
 
 func TestHUDOverlayDrag(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", nil, 100, nil, nil, dir, nil)
+	settings, err := webui.Start("", 100, nil, nil, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +508,7 @@ func TestHUDOverlayDrag(t *testing.T) {
 
 func TestHUDSliderPointer(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", nil, 100, nil, nil, dir, nil)
+	settings, err := webui.Start("", 100, nil, nil, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

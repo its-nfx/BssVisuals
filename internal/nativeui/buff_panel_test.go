@@ -13,7 +13,7 @@ import (
 
 func TestBuffPanelEditorSharedSettings(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", nil, 100, nil, nil, dir, nil)
+	settings, err := webui.Start("", 100, nil, nil, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestBuffPanelEditorSharedSettings(t *testing.T) {
 		t.Fatalf("hidden setting changed while disabled: %+v", p)
 	}
 	settings.Close()
-	reopened, err := webui.Start("", nil, 100, nil, nil, dir, nil)
+	reopened, err := webui.Start("", 100, nil, nil, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

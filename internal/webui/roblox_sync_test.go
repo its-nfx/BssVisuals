@@ -9,7 +9,7 @@ import (
 )
 
 func TestRobloxSyncAPI(t *testing.T) {
-	s, err := Start("", nil, 100, nil, nil, t.TempDir(), nil)
+	s, err := Start("", 100, nil, nil, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

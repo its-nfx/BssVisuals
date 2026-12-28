@@ -12,7 +12,7 @@ import (
 
 func TestHUDScaleOpacity(t *testing.T) {
 	configDir := t.TempDir()
-	session, err := Start("", nil, 58, nil, nil, configDir, nil)
+	session, err := Start("", 58, nil, nil, configDir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestHUDScaleOpacity(t *testing.T) {
 		t.Fatalf("size and opacity not saved: %s", data)
 	}
 	session.Close()
-	session, err = Start("", nil, 58, nil, nil, configDir, nil)
+	session, err = Start("", 58, nil, nil, configDir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,10 +110,4 @@ func TestHUDScaleOpacity(t *testing.T) {
 		t.Fatalf("legacy boost mode migration: %+v err=%v", oldConfig, err)
 	}
 
-	if resp := request(http.MethodGet, "/buff-icons/red_boost_icon.png", ""); resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/png" {
-		t.Fatalf("buff icon unavailable: %d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
-	}
-	if resp := request(http.MethodGet, "/buff-icons/unknown.png", ""); resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("unknown buff icon not rejected: %d", resp.StatusCode)
-	}
 }

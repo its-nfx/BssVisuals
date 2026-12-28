@@ -16,7 +16,7 @@ func TestBSSVConfigMigration(t *testing.T) {
 	dir := t.TempDir()
 	start := func() *Session {
 		t.Helper()
-		s, err := Start("", nil, 100, nil, nil, dir, nil)
+		s, err := Start("", 100, nil, nil, dir, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -113,7 +113,7 @@ func TestSharedLibraryMigration(t *testing.T) {
 	builtins := map[string]string{"Photon Bee": photon}
 	start := func() *Session {
 		t.Helper()
-		session, err := Start("", nil, 100, nil, builtins, dir, nil)
+		session, err := Start("", 100, nil, builtins, dir, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -257,7 +257,7 @@ func TestFeatureUsage(t *testing.T) {
 	dir := t.TempDir()
 	start := func() *Session {
 		t.Helper()
-		session, err := Start("", nil, 100, nil, nil, dir, nil)
+		session, err := Start("", 100, nil, nil, dir, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -317,7 +317,7 @@ func TestWatermarkSession(t *testing.T) {
 		"Bee": "data:image/webp;base64,AA==", "Bear": "data:image/webp;base64,AQ==",
 	}
 	opened := make(chan string, 1)
-	session, err := Start("data:image/webp;base64,AA==", []byte("logo"), 58, nil, builtins, configDir, func(path string) bool {
+	session, err := Start("data:image/webp;base64,AA==", 58, nil, builtins, configDir, func(path string) bool {
 		opened <- path
 		return true
 	})
@@ -353,8 +353,17 @@ func TestWatermarkSession(t *testing.T) {
 		return resp.StatusCode, string(data)
 	}
 
-	if code, body := request("GET", "/", "", ""); code != 200 || !strings.Contains(body, "Show watermark") || strings.Contains(body, "website latency") || strings.Contains(body, "Display mode") || strings.Contains(body, "Checklist") {
-		t.Fatalf("settings page unavailable: HTTP %d", code)
+	for _, path := range []string{
+		"/", "/index.html", "/settings.js", "/settings.css", "/crafting.js", "/crafting.css",
+		"/blocks.js", "/watermark.css", "/inter.woff2", "/fonts.css", "/fonts/roboto.ttf",
+		"/logo.webp", "/buff-icons/red_boost_icon.png",
+	} {
+		if code, _ := request("GET", path, "", ""); code != http.StatusNotFound {
+			t.Errorf("removed WebUI asset %s: HTTP %d", path, code)
+		}
+	}
+	if code, _ := request("GET", "/api/watermark", "", ""); code != http.StatusOK {
+		t.Fatalf("settings API: HTTP %d", code)
 	}
 	if code, _ := request("POST", "/api/native/open", session.URL(), "{}"); code != http.StatusServiceUnavailable {
 		t.Fatalf("native UI without opener: HTTP %d", code)
@@ -543,7 +552,7 @@ func TestWatermarkSession(t *testing.T) {
 		t.Fatal("exit signal not delivered")
 	}
 	session.Close()
-	restarted, err := Start("", nil, 58, nil, builtins, configDir, nil)
+	restarted, err := Start("", 58, nil, builtins, configDir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

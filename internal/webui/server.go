@@ -2,11 +2,9 @@ package webui
 
 import (
 	"context"
-	"embed"
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
 	"net"
 	"net/http"
 	"strings"
@@ -17,9 +15,6 @@ import (
 
 	"bssvisuals/internal/appearance"
 )
-
-//go:embed index.html settings.css settings.js crafting.css crafting.js buff_icons/*.png
-var assets embed.FS
 
 type Session struct {
 	url              string
@@ -43,8 +38,8 @@ type Session struct {
 	usage            map[string]uint64
 }
 
-// Start открывает настройки на локальном порту до завершения приложения.
-func Start(sticker string, logo []byte, top int32, updates chan<- struct{}, builtins map[string]string, configDir string, openFolder func(string) bool) (*Session, error) {
+// Start запускает API настроек на локальном порту до завершения приложения.
+func Start(sticker string, top int32, updates chan<- struct{}, builtins map[string]string, configDir string, openFolder func(string) bool) (*Session, error) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -75,61 +70,6 @@ func Start(sticker string, logo []byte, top int32, updates chan<- struct{}, buil
 	s.loadUsage()
 	s.registerUsage(mux)
 	s.registerRobloxSync(mux)
-	mux.HandleFunc("GET /blocks.js", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		io.WriteString(w, appearance.BlockRenderer)
-	})
-	mux.HandleFunc("GET /watermark.css", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		io.WriteString(w, appearance.WatermarkCSS)
-	})
-	for path, name := range map[string]string{
-		"/{$}": "index.html", "/settings.css": "settings.css", "/settings.js": "settings.js",
-		"/crafting.css": "crafting.css", "/crafting.js": "crafting.js",
-	} {
-		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
-			http.ServeFileFS(w, r, assets, name)
-		})
-	}
-	mux.HandleFunc("GET /inter.woff2", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "font/woff2")
-		w.Write(appearance.Inter)
-	})
-	mux.HandleFunc("GET /fonts.css", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		io.WriteString(w, appearance.FontCSS(false))
-	})
-	mux.HandleFunc("GET /fonts/{name}", func(w http.ResponseWriter, r *http.Request) {
-		name := strings.TrimSuffix(r.PathValue("name"), ".ttf")
-		if !appearance.ValidFont(name) {
-			http.NotFound(w, r)
-			return
-		}
-		data, err := appearance.Font(name)
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "font/ttf")
-		w.Write(data)
-	})
-	mux.HandleFunc("GET /logo.webp", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "image/webp")
-		w.Write(logo)
-	})
-	mux.HandleFunc("GET /buff-icons/{name}", func(w http.ResponseWriter, r *http.Request) {
-		name := r.PathValue("name")
-		if !strings.HasSuffix(name, ".png") || strings.ContainsAny(name, "/\\") {
-			http.NotFound(w, r)
-			return
-		}
-		path := "buff_icons/" + name
-		if info, err := fs.Stat(assets, path); err != nil || info.IsDir() {
-			http.NotFound(w, r)
-			return
-		}
-		http.ServeFileFS(w, r, assets, path)
-	})
 	mux.HandleFunc("GET /api/hud-layout", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{

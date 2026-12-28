@@ -44,7 +44,7 @@ func TestCraftingRecipeIcons(t *testing.T) {
 }
 
 func TestCraftingNativeWorkflow(t *testing.T) {
-	session, err := webui.Start("", nil, 100, nil, nil, t.TempDir(), nil)
+	session, err := webui.Start("", 100, nil, nil, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

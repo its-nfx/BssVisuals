@@ -21,7 +21,7 @@ type profileInfoResponse struct {
 
 func TestProfilesInfoExportImport(t *testing.T) {
 	dir := t.TempDir()
-	session, err := Start("", nil, 100, nil, nil, dir, nil)
+	session, err := Start("", 100, nil, nil, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

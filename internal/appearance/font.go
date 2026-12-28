@@ -30,15 +30,12 @@ func ValidFont(name string) bool {
 	return false
 }
 
-// FontCSS используется обеими поверхностями, с локальными URL или data URI.
-func FontCSS(inline bool) string {
+// FontCSS встраивает шрифты в страницу HUD для WebView2.
+func FontCSS() string {
 	var css strings.Builder
 	for _, name := range fontNames {
-		url := "/fonts/" + name + ".ttf"
-		if inline {
-			data, _ := Font(name)
-			url = "data:font/ttf;base64," + base64.StdEncoding.EncodeToString(data)
-		}
+		data, _ := Font(name)
+		url := "data:font/ttf;base64," + base64.StdEncoding.EncodeToString(data)
 		fmt.Fprintf(&css, "@font-face{font-family:%s;src:url('%s') format('truetype');font-weight:100 900;font-display:swap;}\n", name, url)
 		fmt.Fprintf(&css, "[data-font='%s']{font-family:%s,Inter,sans-serif;}\n", name, name)
 	}
