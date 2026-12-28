@@ -147,7 +147,9 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if name := session.ProfileName(); name != currentConfigName {
 		t.Fatalf("changed image profile name = %s", name)
 	}
-	request("POST", "/api/profiles/create", `{"name":"Farm.bssv"}`, 204)
+	if err := session.EditProfile("create", "Farm.bssv", ""); err != nil {
+		t.Fatal(err)
+	}
 	if session.ProfileName() != currentConfigName || session.LibrarySnapshot().Pinned != "custom-1" {
 		t.Fatal("creating a profile changed the live HUD")
 	}
@@ -158,7 +160,9 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if cfg, err := decodeConfig(fresh); err != nil || cfg.Pinned != "Photon Bee" {
 		t.Fatalf("expected a fresh profile with Photon Bee, got %q: %v", cfg.Pinned, err)
 	}
-	request("POST", "/api/profiles/save", `{"name":"Farm.bssv"}`, 204)
+	if err := session.EditProfile("save", "Farm.bssv", ""); err != nil {
+		t.Fatal(err)
+	}
 	if name := session.ProfileName(); name != "Farm.bssv" {
 		t.Fatalf("saved profile name = %s", name)
 	}
@@ -217,16 +221,22 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if name := session.ProfileName(); name != "Farm.bssv" {
 		t.Fatalf("restored profile name = %s", name)
 	}
-	request("POST", "/api/profiles/rename", `{"name":"Farm.bssv","newName":"Red.bssv"}`, 204)
+	if err := session.EditProfile("rename", "Farm.bssv", "Red.bssv"); err != nil {
+		t.Fatal(err)
+	}
 	if name := session.ProfileName(); name != "Red.bssv" {
 		t.Fatalf("renamed profile name = %s", name)
 	}
-	request("POST", "/api/profiles/load", `{"name":"Default.bssv"}`, 200)
+	if err := session.LoadProfile("Default.bssv"); err != nil {
+		t.Fatal(err)
+	}
 	if snapshot := session.LibrarySnapshot(); len(snapshot.Images) != 3 || snapshot.Sticker != photon {
 		t.Fatalf("profile load changed shared library: %+v", snapshot)
 	}
 	request("DELETE", "/api/library?id=custom-1", "", 200)
-	request("POST", "/api/profiles/load", `{"name":"Red.bssv"}`, 200)
+	if err := session.LoadProfile("Red.bssv"); err != nil {
+		t.Fatal(err)
+	}
 	if snapshot := session.LibrarySnapshot(); len(snapshot.Images) != 2 || snapshot.Pinned != "Photon Bee" || snapshot.Sticker != photon {
 		t.Fatalf("missing image fallback: %+v", snapshot)
 	}
@@ -238,11 +248,15 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if name := session.ProfileName(); name != currentConfigName {
 		t.Fatalf("unavailable image profile name = %s", name)
 	}
-	request("POST", "/api/profiles/save", `{"name":"Red.bssv"}`, 204)
+	if err := session.EditProfile("save", "Red.bssv", ""); err != nil {
+		t.Fatal(err)
+	}
 	if name := session.ProfileName(); name != "Red.bssv" {
 		t.Fatalf("resaved fallback profile name = %s", name)
 	}
-	request("POST", "/api/profiles/delete", `{"name":"Red.bssv"}`, 204)
+	if err := session.EditProfile("delete", "Red.bssv", ""); err != nil {
+		t.Fatal(err)
+	}
 	if name := session.ProfileName(); name != currentConfigName {
 		t.Fatalf("deleted profile name = %s", name)
 	}
@@ -316,11 +330,7 @@ func TestWatermarkSession(t *testing.T) {
 	builtins := map[string]string{
 		"Bee": "data:image/webp;base64,AA==", "Bear": "data:image/webp;base64,AQ==",
 	}
-	opened := make(chan string, 1)
-	session, err := Start("data:image/webp;base64,AA==", 58, nil, builtins, configDir, func(path string) bool {
-		opened <- path
-		return true
-	})
+	session, err := Start("data:image/webp;base64,AA==", 58, nil, builtins, configDir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,15 +391,6 @@ func TestWatermarkSession(t *testing.T) {
 	default:
 		t.Fatal("native UI opener was not invoked")
 	}
-	if code, body := request("GET", "/api/profiles", "", ""); code != 200 || !strings.Contains(body, "Default.bssv") {
-		t.Fatalf("first profile not listed: HTTP %d %s", code, body)
-	}
-	if code, _ := request("POST", "/api/profiles/open", session.URL(), "{}"); code != 204 {
-		t.Fatalf("open profiles folder failed: HTTP %d", code)
-	}
-	if got := <-opened; got != profilesDir {
-		t.Fatalf("opened wrong folder: %s", got)
-	}
 	initial, err := os.ReadFile(filepath.Join(profilesDir, "Default.bssv"))
 	if err != nil {
 		t.Fatal(err)
@@ -413,37 +414,37 @@ func TestWatermarkSession(t *testing.T) {
 	if err := os.WriteFile(alternatePath, alternateData, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := request("POST", "/api/profiles/load", session.URL(), `{"name":"../Other.bssv"}`); code != 400 {
-		t.Fatalf("out-of-folder profile accepted: HTTP %d", code)
+	if err := session.LoadProfile("../Other.bssv"); err == nil {
+		t.Fatalf("profile load ../Other.bssv: %v", err)
 	}
-	if code, _ := request("POST", "/api/profiles/load", session.URL(), `{"name":"Other.bssv"}`); code != 200 ||
+	if err := session.LoadProfile("Other.bssv"); err != nil ||
 		session.Watermark().Text != "Other profile" || strings.Join(session.Watermark().Blocks, ",") != "clock,text" {
-		t.Fatalf("profile not loaded: HTTP %d", code)
+		t.Fatalf("profile load Other.bssv: %v", err)
 	}
 	if panel := session.Watermark().BuffPanel; !panel.Enabled || !panel.RedBoost || !panel.Precision || !panel.ShowStacks || !panel.BearMorph || panel.Focus || panel.Stinger {
 		t.Fatalf("old Checklist selection not preserved: %+v", panel)
 	}
-	if code, _ := request("POST", "/api/profiles/create", session.URL(), `{"name":"Farm.bssv"}`); code != 204 {
-		t.Fatalf("create profile: HTTP %d", code)
+	if err := session.EditProfile("create", "Farm.bssv", ""); err != nil {
+		t.Fatalf("profile create Farm.bssv: %v", err)
 	}
-	if code, _ := request("POST", "/api/profiles/create", session.URL(), `{"name":"Farm.bssv"}`); code != 409 {
-		t.Fatalf("duplicate profile accepted: HTTP %d", code)
+	if err := session.EditProfile("create", "Farm.bssv", ""); err == nil {
+		t.Fatalf("profile create Farm.bssv: %v", err)
 	}
-	if code, _ := request("POST", "/api/profiles/rename", session.URL(), `{"name":"Farm.bssv","newName":"Other.bssv"}`); code != 409 {
-		t.Fatalf("rename overwrote a profile: HTTP %d", code)
+	if err := session.EditProfile("rename", "Farm.bssv", "Other.bssv"); err == nil {
+		t.Fatalf("profile rename Farm.bssv: %v", err)
 	}
-	if code, _ := request("POST", "/api/profiles/rename", session.URL(), `{"name":"Default.bssv","newName":"Starter.bssv"}`); code != 204 {
-		t.Fatalf("rename default profile: HTTP %d", code)
+	if err := session.EditProfile("rename", "Default.bssv", "Starter.bssv"); err != nil {
+		t.Fatalf("profile rename Default.bssv: %v", err)
 	}
-	if code, _ := request("POST", "/api/profiles/save", session.URL(), `{"name":"Starter.bssv"}`); code != 204 {
-		t.Fatalf("save renamed profile: HTTP %d", code)
+	if err := session.EditProfile("save", "Starter.bssv", ""); err != nil {
+		t.Fatalf("profile save Starter.bssv: %v", err)
 	}
 	renamed, err := os.ReadFile(filepath.Join(profilesDir, "Starter.bssv"))
 	if err != nil || !strings.Contains(string(renamed), "Other profile") {
 		t.Fatalf("saved profile has wrong data: %v", err)
 	}
-	if code, _ := request("POST", "/api/profiles/delete", session.URL(), `{"name":"Starter.bssv"}`); code != 204 {
-		t.Fatalf("delete renamed profile: HTTP %d", code)
+	if err := session.EditProfile("delete", "Starter.bssv", ""); err != nil {
+		t.Fatalf("profile delete Starter.bssv: %v", err)
 	}
 	if !session.Watermark().Visible {
 		t.Fatal("watermark must start enabled")
@@ -537,8 +538,8 @@ func TestWatermarkSession(t *testing.T) {
 	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"buffPanel":{"enabled":true,"showStacks":true,"hideMaxStacks":true,"focus":true,"precision":true,"stinger":true,"bearMorph":true}}`); code != 200 {
 		t.Fatalf("White preset rejected: HTTP %d", code)
 	}
-	if code, _ := request("POST", "/api/profiles/save", session.URL(), `{"name":"Farm.bssv"}`); code != 204 {
-		t.Fatalf("save stack display profile: HTTP %d", code)
+	if err := session.EditProfile("save", "Farm.bssv", ""); err != nil {
+		t.Fatalf("profile save Farm.bssv: %v", err)
 	}
 	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"visible":false,"glow":true,"bottom":true,"scale":117,"bssStyle":true}`); code != 200 {
 		t.Fatalf("save before restart: HTTP %d", code)
@@ -566,8 +567,8 @@ func TestWatermarkSession(t *testing.T) {
 	if code, _ := request("PUT", "/api/watermark", restarted.URL(), `{"buffPanel":{"enabled":true,"showStacks":false,"hideMaxStacks":false,"focus":true,"precision":true,"stinger":false,"bearMorph":false}}`); code != 200 || restarted.Watermark().BuffPanel.ShowStacks || restarted.Watermark().BuffPanel.HideMaxStacks || restarted.Watermark().BuffPanel.Stinger || restarted.Watermark().BuffPanel.BearMorph {
 		t.Fatalf("could not disable stack display: HTTP %d", code)
 	}
-	if code, _ := request("POST", "/api/profiles/load", restarted.URL(), `{"name":"Farm.bssv"}`); code != 200 || !restarted.Watermark().BuffPanel.ShowStacks || !restarted.Watermark().BuffPanel.HideMaxStacks || !restarted.Watermark().BuffPanel.Stinger || !restarted.Watermark().BuffPanel.BearMorph {
-		t.Fatalf("could not restore stack display profile: HTTP %d", code)
+	if err := session.LoadProfile("Farm.bssv"); err != nil || !restarted.Watermark().BuffPanel.ShowStacks || !restarted.Watermark().BuffPanel.HideMaxStacks || !restarted.Watermark().BuffPanel.Stinger || !restarted.Watermark().BuffPanel.BearMorph {
+		t.Fatalf("profile load Farm.bssv: %v", err)
 	}
 	profile, err := os.ReadFile(filepath.Join(configDir, "Current.bssv"))
 	if err != nil || strings.Contains(string(profile), "data:image") || strings.Contains(string(profile), "visible") || strings.Contains(string(profile), "checklist") || !strings.Contains(string(profile), `"mode": "dynamic"`) {

@@ -1,18 +1,16 @@
 package nativeui
 
 import (
-	"encoding/base64"
 	"fmt"
 	"image"
 	"image/color"
-	"net/http"
-	"net/url"
+
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"bssvisuals/internal/appearance"
+	"bssvisuals/internal/webui"
 	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
@@ -30,13 +28,7 @@ const (
 	configsHeaderSize = 36
 )
 
-type configProfile struct {
-	Name     string `json:"name"`
-	Modified int64  `json:"modified"`
-	Size     int64  `json:"size"`
-	Active   bool   `json:"active"`
-}
-
+type configProfile = webui.ProfileInfo
 type configRow struct {
 	menuMotion, hoverMotion                                tween
 	profile                                                configProfile
@@ -142,8 +134,8 @@ func (e *configsEditor) activeName() string {
 
 func (s *shell) loadConfigsProfiles() {
 	e := &s.configsUI
-	var list []configProfile
-	if err := s.watermarkUI.connection.request(http.MethodGet, "/api/profiles/info", nil, &list); err != nil {
+	list, err := s.watermarkUI.connection.Profiles()
+	if err != nil {
 		e.status = err.Error()
 		return
 	}
@@ -241,7 +233,7 @@ func (s *shell) updateConfigs(gtx layout.Context) {
 		if e.menuIndex == i {
 			if row.save.Clicked(gtx) {
 				e.menuIndex = -1
-				s.profileAction("save", map[string]string{"name": name})
+				s.profileAction("save", name, "")
 				return
 			}
 			if row.rename.Clicked(gtx) {
@@ -278,7 +270,7 @@ func (s *shell) updateConfigs(gtx layout.Context) {
 					e.renameIndex = -1
 					gtx.Execute(key.FocusCmd{})
 					if !strings.EqualFold(newName, name) {
-						s.profileAction("rename", map[string]string{"name": name, "newName": newName})
+						s.profileAction("rename", name, newName)
 						return
 					}
 				}
@@ -291,7 +283,7 @@ func (s *shell) updateConfigs(gtx layout.Context) {
 		if e.deleteIndex == i {
 			if row.confirmDelete.Clicked(gtx) {
 				e.deleteIndex = -1
-				s.profileAction("delete", map[string]string{"name": name})
+				s.profileAction("delete", name, "")
 				return
 			}
 			if row.confirmCancel.Clicked(gtx) {
@@ -318,7 +310,7 @@ func (s *shell) createConfigProfile(gtx layout.Context) {
 		e.status = "Choose a valid profile name."
 		return
 	}
-	if err := s.watermarkUI.connection.request(http.MethodPost, "/api/profiles/create", map[string]string{"name": name}, nil); err != nil {
+	if err := s.watermarkUI.connection.EditProfile("create", name, ""); err != nil {
 		e.status = err.Error()
 		return
 	}
@@ -328,9 +320,9 @@ func (s *shell) createConfigProfile(gtx layout.Context) {
 	s.loadConfigsProfiles()
 }
 
-func (s *shell) profileAction(action string, payload map[string]string) {
+func (s *shell) profileAction(action, name, newName string) {
 	e := &s.configsUI
-	if err := s.watermarkUI.connection.request(http.MethodPost, "/api/profiles/"+action, payload, nil); err != nil {
+	if err := s.watermarkUI.connection.EditProfile(action, name, newName); err != nil {
 		e.status = err.Error()
 		return
 	}
@@ -340,13 +332,12 @@ func (s *shell) profileAction(action string, payload map[string]string) {
 
 func (s *shell) loadConfigProfile(name string) {
 	e := &s.configsUI
-	var state appearance.Watermark
-	if err := s.watermarkUI.connection.request(http.MethodPost, "/api/profiles/load", map[string]string{"name": name}, &state); err != nil {
+	if err := s.watermarkUI.connection.LoadProfile(name); err != nil {
 		e.status = err.Error()
 		return
 	}
 	e.status = ""
-	s.watermarkUI.state = state
+	s.watermarkUI.state = s.watermarkUI.connection.Watermark()
 	s.watermarkUI.sync()
 	s.loadConfigsProfiles()
 }
@@ -400,11 +391,7 @@ func (s *shell) startConfigExport(gtx layout.Context, name string) {
 		result := configFileResult{err: err}
 		if err == nil && path != "" {
 			result.path = path
-			query := ""
-			if name != "" {
-				query = "?name=" + url.QueryEscape(name)
-			}
-			data, getErr := connection.raw("/api/profiles/export" + query)
+			data, getErr := connection.ExportProfile(name)
 			if getErr != nil {
 				result.err = getErr
 			} else if writeErr := os.WriteFile(path, data, 0600); writeErr != nil {
@@ -432,10 +419,7 @@ func (s *shell) pollConfigFiles(gtx layout.Context) {
 				if !strings.HasSuffix(strings.ToLower(name), ".bssv") {
 					name += ".bssv"
 				}
-				payload := map[string]string{
-					"name": name, "data": base64.StdEncoding.EncodeToString(result.data),
-				}
-				if err := s.watermarkUI.connection.request(http.MethodPost, "/api/profiles/import", payload, nil); err != nil {
+				if err := s.watermarkUI.connection.ImportProfile(name, result.data); err != nil {
 					e.status = err.Error()
 				} else {
 					s.loadConfigsProfiles()

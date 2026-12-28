@@ -73,16 +73,3 @@ func (c WatermarkConnection) request(method, path string, change any, result any
 	}
 	return json.NewDecoder(response.Body).Decode(result)
 }
-
-func (c WatermarkConnection) raw(path string) ([]byte, error) {
-	response, err := c.send(http.MethodGet, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer response.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
-	if err != nil {
-		return nil, err
-	}
-	return data, nil
-}

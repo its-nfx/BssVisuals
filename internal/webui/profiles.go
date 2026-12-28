@@ -1,10 +1,7 @@
 package webui
 
 import (
-	"encoding/base64"
-	"encoding/json"
-	"io"
-	"net/http"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,302 +9,209 @@ import (
 	"unicode"
 )
 
-func (s *Session) registerProfiles(mux *http.ServeMux, updates chan<- struct{}, openFolder func(string) bool, defaults savedConfig) {
-	folder := s.profilesDir()
-	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, r *http.Request) {
-		if s.configDir == "" {
-			http.Error(w, "Profiles folder is unavailable.", http.StatusServiceUnavailable)
-			return
+func configError(err error) error { return fmt.Errorf("Could not save settings: %w", err) }
+
+type ProfileInfo struct {
+	Name     string `json:"name"`
+	Modified int64  `json:"modified"`
+	Size     int64  `json:"size"`
+	Active   bool   `json:"active"`
+}
+
+func (s *Session) Profiles() ([]ProfileInfo, error) {
+
+	if s == nil || s.configDir == "" {
+		return nil, fmt.Errorf("Profiles folder is unavailable.")
+	}
+	files, err := os.ReadDir(s.profilesDir())
+	if err != nil {
+		return nil, fmt.Errorf("Could not read the profiles folder.")
+	}
+	s.mu.Lock()
+	active := s.activeProfile
+	s.mu.Unlock()
+	infos := []ProfileInfo{}
+	for _, file := range files {
+		if !file.Type().IsRegular() || !validProfileName(file.Name()) {
+			continue
 		}
-		files, err := os.ReadDir(folder)
+		info, err := file.Info()
 		if err != nil {
-			http.Error(w, "Could not read the profiles folder.", http.StatusInternalServerError)
-			return
+			continue
 		}
-		names := []string{}
-		for _, file := range files {
-			if file.Type().IsRegular() && validProfileName(file.Name()) {
-				names = append(names, file.Name())
-			}
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(names)
-	})
-	mux.HandleFunc("GET /api/profiles/info", func(w http.ResponseWriter, r *http.Request) {
-		if s.configDir == "" {
-			http.Error(w, "Profiles folder is unavailable.", http.StatusServiceUnavailable)
-			return
-		}
-		files, err := os.ReadDir(folder)
-		if err != nil {
-			http.Error(w, "Could not read the profiles folder.", http.StatusInternalServerError)
-			return
-		}
-		s.mu.Lock()
-		active := s.activeProfile
-		s.mu.Unlock()
-		type profileInfo struct {
-			Name     string `json:"name"`
-			Modified int64  `json:"modified"`
-			Size     int64  `json:"size"`
-			Active   bool   `json:"active"`
-		}
-		infos := []profileInfo{}
-		for _, file := range files {
-			if !file.Type().IsRegular() || !validProfileName(file.Name()) {
-				continue
-			}
-			info, err := file.Info()
-			if err != nil {
-				continue
-			}
-			infos = append(infos, profileInfo{
-				Name: file.Name(), Modified: info.ModTime().UnixMilli(), Size: info.Size(),
-				Active: strings.EqualFold(file.Name(), active),
-			})
-		}
-		slices.SortFunc(infos, func(a, b profileInfo) int {
-			if a.Active != b.Active {
-				if a.Active {
-					return -1
-				}
-				return 1
-			}
-			if a.Modified != b.Modified {
-				if a.Modified > b.Modified {
-					return -1
-				}
-				return 1
-			}
-			return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		infos = append(infos, ProfileInfo{
+			Name: file.Name(), Modified: info.ModTime().UnixMilli(), Size: info.Size(),
+			Active: strings.EqualFold(file.Name(), active),
 		})
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(infos)
-	})
-	mux.HandleFunc("GET /api/profiles/export", func(w http.ResponseWriter, r *http.Request) {
-		if s.configDir == "" {
-			http.Error(w, "Profiles folder is unavailable.", http.StatusServiceUnavailable)
-			return
-		}
-		name := r.URL.Query().Get("name")
-		path := s.currentPath()
-		if name != "" {
-			if !validProfileName(name) {
-				http.Error(w, "Choose a valid BSSV profile name.", http.StatusBadRequest)
-				return
+	}
+	slices.SortFunc(infos, func(a, b ProfileInfo) int {
+		if a.Active != b.Active {
+			if a.Active {
+				return -1
 			}
-			path = filepath.Join(folder, name)
-		} else {
-			name = currentConfigName
+			return 1
 		}
-		s.mu.Lock()
-		info, err := os.Lstat(path)
-		if err != nil || !info.Mode().IsRegular() || info.Size() > 64<<10 {
-			s.mu.Unlock()
-			http.Error(w, "Profile file is missing or invalid.", http.StatusNotFound)
-			return
+		if a.Modified != b.Modified {
+			if a.Modified > b.Modified {
+				return -1
+			}
+			return 1
 		}
-		data, err := os.ReadFile(path)
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
+	return infos, nil
+}
+func (s *Session) ExportProfile(name string) ([]byte, error) {
+	if s.configDir == "" {
+		return nil, fmt.Errorf("Profiles folder is unavailable.")
+	}
+	path := s.currentPath()
+	if name != "" {
+		if !validProfileName(name) {
+			return nil, fmt.Errorf("Choose a valid BSSV profile name.")
+		}
+		path = filepath.Join(s.profilesDir(), name)
+	}
+	s.mu.Lock()
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 64<<10 {
 		s.mu.Unlock()
-		if err != nil {
-			http.Error(w, "Could not read the profile.", http.StatusInternalServerError)
-			return
+		return nil, fmt.Errorf("Profile file is missing or invalid.")
+	}
+	data, err := os.ReadFile(path)
+	s.mu.Unlock()
+	if err != nil {
+		return nil, fmt.Errorf("Could not read the profile.")
+	}
+	return data, nil
+}
+func (s *Session) ImportProfile(name string, data []byte) error {
+	if s == nil || s.configDir == "" {
+		return fmt.Errorf("Profiles folder is unavailable.")
+	}
+	if !validProfileName(name) {
+		return fmt.Errorf("Choose a valid BSSV profile name.")
+	}
+	if len(data) > 64<<10 {
+		return fmt.Errorf("Profile file is missing or invalid.")
+	}
+	if _, err := decodeConfig(data); err != nil {
+		return fmt.Errorf("This file is not a supported BSS Visuals profile.")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := filepath.Join(s.profilesDir(), name)
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf("A profile with this name already exists.")
+	} else if !os.IsNotExist(err) {
+		return configError(err)
+	}
+	if err := writeConfigFile(path, data); err != nil {
+		return configError(err)
+	}
+	return nil
+}
+func (s *Session) LoadProfile(name string) error {
+	if s == nil || s.configDir == "" {
+		return fmt.Errorf("Profiles folder is unavailable.")
+	}
+	if !validProfileName(name) {
+		return fmt.Errorf("Choose a valid BSSV profile name.")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := filepath.Join(s.profilesDir(), name)
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 64<<10 {
+		return fmt.Errorf("Profile file is missing or invalid.")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("Could not read the profile.")
+	}
+	config, err := decodeConfig(data)
+	if err != nil {
+		return fmt.Errorf("This file is not a supported BSS Visuals profile.")
+	}
+	previous, previousPin, previousProfile := s.watermark, s.pinnedImage, s.activeProfile
+	s.applyAppearance(config)
+	s.pinnedImage = config.Pinned
+	s.chooseSticker()
+	s.activeProfile = name
+	if err := s.saveConfig(); err != nil {
+		s.watermark, s.pinnedImage, s.activeProfile = previous, previousPin, previousProfile
+		return configError(err)
+	}
+	s.notifyHUD()
+	return nil
+}
+func (s *Session) EditProfile(action, name, newName string) error {
+	if s == nil || s.configDir == "" {
+		return fmt.Errorf("Profiles folder is unavailable.")
+	}
+	if !validProfileName(name) {
+		return fmt.Errorf("Choose a valid BSSV profile name.")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := filepath.Join(s.profilesDir(), name)
+	info, err := os.Lstat(path)
+	if action == "create" {
+		if err == nil {
+			return fmt.Errorf("A profile with this name already exists.")
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-		w.Write(data)
-	})
-	mux.HandleFunc("POST /api/profiles/import", func(w http.ResponseWriter, r *http.Request) {
-		if s.configDir == "" {
-			http.Error(w, "Profiles folder is unavailable.", http.StatusServiceUnavailable)
-			return
+		if !os.IsNotExist(err) {
+			return configError(err)
 		}
-		var request struct {
-			Name string `json:"name"`
-			Data string `json:"data"`
+	} else if err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("Profile file is missing or invalid.")
+	}
+	switch action {
+	case "create":
+		err = writeProfile(path, s.defaults)
+	case "save":
+		err = s.saveProfile(path)
+	case "delete":
+		err = os.Remove(path)
+	case "rename":
+		if !validProfileName(newName) {
+			return fmt.Errorf("Choose a valid profile name.")
 		}
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF || !validProfileName(request.Name) {
-			http.Error(w, "Choose a valid BSSV profile name.", http.StatusBadRequest)
-			return
+		destination := filepath.Join(s.profilesDir(), newName)
+		target, statErr := os.Lstat(destination)
+		if statErr == nil && !(strings.EqualFold(path, destination) && os.SameFile(info, target)) {
+			return fmt.Errorf("A profile with this name already exists.")
 		}
-		data, err := base64.StdEncoding.DecodeString(request.Data)
-		if err != nil || len(data) > 64<<10 {
-			http.Error(w, "Profile file is missing or invalid.", http.StatusBadRequest)
-			return
+		if statErr != nil && !os.IsNotExist(statErr) {
+			return configError(statErr)
 		}
-		if _, err := decodeConfig(data); err != nil {
-			http.Error(w, "This file is not a supported BSS Visuals profile.", http.StatusBadRequest)
-			return
+		err = os.Rename(path, destination)
+	default:
+		return fmt.Errorf("Unknown profile action.")
+	}
+	if err != nil {
+		return configError(err)
+	}
+	previousProfile := s.activeProfile
+	switch action {
+	case "save":
+		s.activeProfile = name
+	case "delete":
+		if strings.EqualFold(s.activeProfile, name) {
+			s.activeProfile = ""
 		}
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		path := filepath.Join(folder, request.Name)
-		if _, err := os.Lstat(path); err == nil {
-			http.Error(w, "A profile with this name already exists.", http.StatusConflict)
-			return
-		} else if !os.IsNotExist(err) {
-			writeConfigError(w, err)
-			return
+	case "rename":
+		if strings.EqualFold(s.activeProfile, name) {
+			s.activeProfile = newName
 		}
-		if err := writeConfigFile(path, data); err != nil {
-			writeConfigError(w, err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("POST /api/profiles/open", func(w http.ResponseWriter, r *http.Request) {
-		if s.configDir == "" || openFolder == nil {
-			http.Error(w, "Profiles folder is unavailable.", http.StatusServiceUnavailable)
-			return
-		}
-		if err := os.MkdirAll(folder, 0700); err != nil || !openFolder(folder) {
-			http.Error(w, "Could not open the profiles folder.", http.StatusInternalServerError)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("POST /api/profiles/load", func(w http.ResponseWriter, r *http.Request) {
-		if s.configDir == "" {
-			http.Error(w, "Profiles folder is unavailable.", http.StatusServiceUnavailable)
-			return
-		}
-		request, ok := readProfileRequest(w, r)
-		if !ok {
-			return
-		}
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		path := filepath.Join(folder, request.Name)
-		info, err := os.Lstat(path)
-		if err != nil || !info.Mode().IsRegular() || info.Size() > 64<<10 {
-			http.Error(w, "Profile file is missing or invalid.", http.StatusBadRequest)
-			return
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			http.Error(w, "Could not read the profile.", http.StatusInternalServerError)
-			return
-		}
-		config, err := decodeConfig(data)
-		if err != nil {
-			http.Error(w, "This file is not a supported BSS Visuals profile.", http.StatusBadRequest)
-			return
-		}
-		previous, previousPin, previousProfile := s.watermark, s.pinnedImage, s.activeProfile
-		s.applyAppearance(config)
-		s.pinnedImage = config.Pinned
-		s.chooseSticker()
-		s.activeProfile = request.Name
+	}
+	if previousProfile != s.activeProfile {
 		if err := s.saveConfig(); err != nil {
-			s.watermark, s.pinnedImage, s.activeProfile = previous, previousPin, previousProfile
-			writeConfigError(w, err)
-			return
+			return configError(err)
 		}
-		state := s.watermark
-		select {
-		case updates <- struct{}{}:
-		default:
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(state)
-	})
-	for _, action := range []string{"create", "save", "rename", "delete"} {
-		mux.HandleFunc("POST /api/profiles/"+action, func(w http.ResponseWriter, r *http.Request) {
-			if s.configDir == "" {
-				http.Error(w, "Profiles folder is unavailable.", http.StatusServiceUnavailable)
-				return
-			}
-			request, ok := readProfileRequest(w, r)
-			if !ok {
-				return
-			}
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			path := filepath.Join(folder, request.Name)
-			info, err := os.Lstat(path)
-			if action == "create" {
-				if err == nil {
-					http.Error(w, "A profile with this name already exists.", http.StatusConflict)
-					return
-				}
-				if !os.IsNotExist(err) {
-					writeConfigError(w, err)
-					return
-				}
-			} else if err != nil || !info.Mode().IsRegular() {
-				http.Error(w, "Profile file is missing or invalid.", http.StatusNotFound)
-				return
-			}
-			switch action {
-			case "create":
-				err = writeProfile(path, defaults)
-			case "save":
-				err = s.saveProfile(path)
-			case "delete":
-				err = os.Remove(path)
-			case "rename":
-				if !validProfileName(request.NewName) {
-					http.Error(w, "Choose a valid profile name.", http.StatusBadRequest)
-					return
-				}
-				destination := filepath.Join(folder, request.NewName)
-				target, statErr := os.Lstat(destination)
-				if statErr == nil && !(strings.EqualFold(path, destination) && os.SameFile(info, target)) {
-					http.Error(w, "A profile with this name already exists.", http.StatusConflict)
-					return
-				}
-				if statErr != nil && !os.IsNotExist(statErr) {
-					writeConfigError(w, statErr)
-					return
-				}
-				err = os.Rename(path, destination)
-			}
-			if err != nil {
-				writeConfigError(w, err)
-				return
-			}
-			previousProfile := s.activeProfile
-			switch action {
-			case "save":
-				s.activeProfile = request.Name
-			case "delete":
-				if strings.EqualFold(s.activeProfile, request.Name) {
-					s.activeProfile = ""
-				}
-			case "rename":
-				if strings.EqualFold(s.activeProfile, request.Name) {
-					s.activeProfile = request.NewName
-				}
-			}
-			if previousProfile != s.activeProfile {
-				if err := s.saveConfig(); err != nil {
-					writeConfigError(w, err)
-					return
-				}
-			}
-			w.WriteHeader(http.StatusNoContent)
-		})
 	}
+	return nil
 }
-
-type profileRequest struct {
-	Name    string `json:"name"`
-	NewName string `json:"newName"`
-}
-
-func readProfileRequest(w http.ResponseWriter, r *http.Request) (profileRequest, bool) {
-	var request profileRequest
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF || !validProfileName(request.Name) {
-		http.Error(w, "Choose a valid BSSV profile name.", http.StatusBadRequest)
-		return request, false
-	}
-	return request, true
-}
-
 func validProfileName(name string) bool {
 	ext := filepath.Ext(name)
 	base := strings.TrimSuffix(name, ext)

@@ -16,7 +16,16 @@ import (
 	"bssvisuals/internal/appearance"
 )
 
+func (s *Session) notifyHUD() {
+	select {
+	case s.updates <- struct{}{}:
+	default:
+	}
+}
+
 type Session struct {
+	defaults         savedConfig
+	updates          chan<- struct{}
 	url              string
 	server           *http.Server
 	mu               sync.Mutex
@@ -66,7 +75,8 @@ func Start(sticker string, top int32, updates chan<- struct{}, builtins map[stri
 		defaults.Pinned = "Photon Bee"
 	}
 	s.registerLibrary(mux, builtins, updates)
-	s.registerProfiles(mux, updates, openFolder, defaults)
+	s.defaults = defaults
+	s.updates = updates
 	s.openFolder = openFolder
 	s.loadUsage()
 	s.registerUsage(mux)

@@ -1,23 +1,13 @@
 package webui
 
 import (
-	"encoding/base64"
 	"encoding/json"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
+
 	"testing"
 	"time"
 )
-
-type profileInfoResponse struct {
-	Name     string `json:"name"`
-	Modified int64  `json:"modified"`
-	Size     int64  `json:"size"`
-	Active   bool   `json:"active"`
-}
 
 func TestProfilesInfoExportImport(t *testing.T) {
 	dir := t.TempDir()
@@ -27,46 +17,25 @@ func TestProfilesInfoExportImport(t *testing.T) {
 	}
 	defer session.Close()
 
-	request := func(method, path, body string) (int, []byte) {
+	info := func() []ProfileInfo {
 		t.Helper()
-		req, err := http.NewRequest(method, session.URL()+path, strings.NewReader(body))
+		list, err := session.Profiles()
 		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("Origin", session.URL())
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		data, _ := io.ReadAll(resp.Body)
-		return resp.StatusCode, data
-	}
-	info := func() []profileInfoResponse {
-		t.Helper()
-		code, body := request("GET", "/api/profiles/info", "")
-		if code != http.StatusOK {
-			t.Fatalf("profile info: HTTP %d %s", code, body)
-		}
-		var list []profileInfoResponse
-		if err := json.Unmarshal(body, &list); err != nil {
 			t.Fatal(err)
 		}
 		return list
 	}
-	find := func(list []profileInfoResponse, name string) (profileInfoResponse, bool) {
+	find := func(list []ProfileInfo, name string) (ProfileInfo, bool) {
 		for _, item := range list {
 			if item.Name == name {
 				return item, true
 			}
 		}
-		return profileInfoResponse{}, false
+		return ProfileInfo{}, false
 	}
 
-	code, body := request("POST", "/api/profiles/create", `{"name":"Farm.bssv"}`)
-	if code != http.StatusNoContent {
-		t.Fatalf("create profile: HTTP %d %s", code, body)
+	if err := session.EditProfile("create", "Farm.bssv", ""); err != nil {
+		t.Fatal(err)
 	}
 	time.Sleep(20 * time.Millisecond)
 	list := info()
@@ -79,22 +48,21 @@ func TestProfilesInfoExportImport(t *testing.T) {
 		t.Fatalf("farm profile info = %+v, ok=%v, list=%+v", farmItem, ok, list)
 	}
 
-	code, exported := request("GET", "/api/profiles/export?name=Farm.bssv", "")
-	if code != http.StatusOK {
-		t.Fatalf("export profile: HTTP %d %s", code, exported)
+	exported, err := session.ExportProfile("Farm.bssv")
+	if err != nil {
+		t.Fatal(err)
 	}
 	if _, err := decodeConfig(exported); err != nil {
 		t.Fatalf("exported profile is invalid: %v", err)
 	}
-	if code, _ := request("GET", "/api/profiles/export?name=../Farm.bssv", ""); code != http.StatusBadRequest {
-		t.Fatalf("out-of-folder export: HTTP %d", code)
+	for _, name := range []string{"../Farm.bssv", "Missing.bssv"} {
+		if _, err := session.ExportProfile(name); err == nil {
+			t.Errorf("accepted invalid export %s", name)
+		}
 	}
-	if code, _ := request("GET", "/api/profiles/export?name=Missing.bssv", ""); code != http.StatusNotFound {
-		t.Fatalf("missing profile export: HTTP %d", code)
-	}
-	code, current := request("GET", "/api/profiles/export", "")
-	if code != http.StatusOK {
-		t.Fatalf("export current config: HTTP %d", code)
+	current, err := session.ExportProfile("")
+	if err != nil {
+		t.Fatal(err)
 	}
 	if _, err := decodeConfig(current); err != nil {
 		t.Fatalf("exported current config is invalid: %v", err)
@@ -109,13 +77,8 @@ func TestProfilesInfoExportImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payload, _ := json.Marshal(map[string]string{
-		"name": "Imported.bssv",
-		"data": base64.StdEncoding.EncodeToString(importedData),
-	})
-	code, body = request("POST", "/api/profiles/import", string(payload))
-	if code != http.StatusNoContent {
-		t.Fatalf("import profile: HTTP %d %s", code, body)
+	if err := session.ImportProfile("Imported.bssv", importedData); err != nil {
+		t.Fatal(err)
 	}
 	got, err := os.ReadFile(filepath.Join(dir, "Profiles", "Imported.bssv"))
 	if err != nil || string(got) != string(importedData) {
@@ -128,22 +91,10 @@ func TestProfilesInfoExportImport(t *testing.T) {
 	if !ok || importedItem.Active || importedItem.Size != int64(len(importedData)) {
 		t.Fatalf("imported profile info = %+v, ok=%v", importedItem, ok)
 	}
-	if code, _ := request("POST", "/api/profiles/import", string(payload)); code != http.StatusConflict {
-		t.Fatalf("duplicate import: HTTP %d", code)
-	}
-	invalidPayload, _ := json.Marshal(map[string]string{
-		"name": "Broken.bssv",
-		"data": base64.StdEncoding.EncodeToString([]byte("not json")),
-	})
-	if code, _ := request("POST", "/api/profiles/import", string(invalidPayload)); code != http.StatusBadRequest {
-		t.Fatalf("invalid import: HTTP %d", code)
-	}
-	traversalPayload, _ := json.Marshal(map[string]string{
-		"name": "../Broken.bssv",
-		"data": base64.StdEncoding.EncodeToString(importedData),
-	})
-	if code, _ := request("POST", "/api/profiles/import", string(traversalPayload)); code != http.StatusBadRequest {
-		t.Fatalf("out-of-folder import: HTTP %d", code)
+	for name, data := range map[string][]byte{"Imported.bssv": importedData, "Broken.bssv": []byte("not json"), "../Broken.bssv": importedData} {
+		if err := session.ImportProfile(name, data); err == nil {
+			t.Errorf("accepted invalid import %s", name)
+		}
 	}
 	if _, err := os.Stat(filepath.Join(dir, "Profiles", "Broken.bssv")); !os.IsNotExist(err) {
 		t.Fatalf("invalid import created a file: %v", err)
