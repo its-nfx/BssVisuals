@@ -33,19 +33,20 @@ type gameConnection struct {
 // syncController разделяет обнаруженное окно и фактически подключённую
 // игровую сессию. Только ручное включение запускает оверлеи.
 type syncController struct {
-	mu         sync.Mutex
-	ctx        context.Context
-	cancel     context.CancelFunc
-	wg         sync.WaitGroup
-	state      appearance.RobloxSyncState
-	target     uintptr
-	game       *gameConnection
-	closed     bool
-	lastSearch time.Time
-	find       func() uintptr
-	exists     func(uintptr) bool
-	runGame    func(context.Context, uintptr, func())
-	setStarted func(int64)
+	mu          sync.Mutex
+	ctx         context.Context
+	cancel      context.CancelFunc
+	wg          sync.WaitGroup
+	state       appearance.RobloxSyncState
+	target      uintptr
+	game        *gameConnection
+	closed      bool
+	lastSearch  time.Time
+	find        func() uintptr
+	exists      func(uintptr) bool
+	runGame     func(context.Context, uintptr, func())
+	setStarted  func(int64)
+	watchHotkey func(context.Context, uintptr)
 }
 
 func newSyncController(find func() uintptr, exists func(uintptr) bool, runGame func(context.Context, uintptr, func()), setStarted func(int64)) *syncController {
@@ -167,6 +168,10 @@ func (c *syncController) run(game *gameConnection) {
 		started := time.Now().UnixMilli()
 		c.state = appearance.RobloxSyncState{Status: appearance.SyncActive, Started: started}
 		c.setStarted(started)
+		// Клавиша доступна с первого кадра HUD до отмены именно этой сессии.
+		if watch := c.watchHotkey; watch != nil {
+			c.wg.Go(func() { watch(game.ctx, game.target) })
+		}
 	})
 	c.mu.Lock()
 	defer c.mu.Unlock()

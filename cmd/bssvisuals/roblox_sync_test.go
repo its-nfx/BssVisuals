@@ -104,3 +104,55 @@ func waitSyncStatus(t *testing.T, c *syncController, status string) {
 	}
 	t.Fatalf("state=%+v want %s", c.State(), status)
 }
+
+func TestHotkeyOnlyDuringActiveSync(t *testing.T) {
+	const target = 42
+	ready := make(chan func(), 1)
+	c := newSyncController(func() uintptr { return target }, func(h uintptr) bool { return h == target },
+		func(ctx context.Context, _ uintptr, connected func()) {
+			ready <- connected
+			<-ctx.Done()
+		}, func(int64) {})
+	defer c.Close()
+	started := make(chan uintptr, 2)
+	stopped := make(chan struct{}, 2)
+	c.watchHotkey = func(ctx context.Context, h uintptr) {
+		started <- h
+		<-ctx.Done()
+		stopped <- struct{}{}
+	}
+	waitSyncStatus(t, c, appearance.SyncReady)
+	for range 2 {
+		if err := c.SetEnabled(true); err != nil {
+			t.Fatal(err)
+		}
+		var connected func()
+		select {
+		case connected = <-ready:
+		case <-time.After(time.Second):
+			t.Fatal("game did not start")
+		}
+		if len(started) != 0 {
+			t.Fatal("hotkey started outside active sync or more than once")
+		}
+		connected()
+		connected()
+		select {
+		case h := <-started:
+			if h != target || c.State().Status != appearance.SyncActive {
+				t.Fatal("hotkey bound to wrong session")
+			}
+		case <-time.After(time.Second):
+			t.Fatal("hotkey did not start")
+		}
+		if err := c.SetEnabled(false); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-stopped:
+		case <-time.After(time.Second):
+			t.Fatal("hotkey outlived sync")
+		}
+		waitSyncStatus(t, c, appearance.SyncReady)
+	}
+}
