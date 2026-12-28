@@ -208,17 +208,26 @@ func (e *watermarkEditor) previewOrder() []string {
 	return slices.Insert(order, e.dragTarget, e.dragKind)
 }
 
-func (e *watermarkEditor) saveText() {
+func (e *watermarkEditor) saveText() { e.commitText(false) }
+
+func (e *watermarkEditor) commitText(autosave bool) {
 	if !e.textDirty {
 		return
 	}
-	value := strings.TrimSpace(e.text.Text())
-	e.textDirty = false
+	raw := e.text.Text()
+	value := strings.TrimSpace(raw)
+	// Не подменяем текст редактора при паузе между словами. SetText сбрасывает каретку.
+	e.textDue = time.Time{}
+	e.textDirty = autosave && e.state.Visible && (value != raw || value == "")
+	if e.textDirty && value == "" {
+		return
+	}
 	if !e.state.Visible || value == "" {
 		e.text.SetText(e.state.Text)
 		return
 	}
 	if value != e.state.Text && !e.change(appstate.HUDChange{Text: new(value)}) {
+		e.textDirty = false
 		e.text.SetText(e.state.Text)
 	}
 }
@@ -325,9 +334,9 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 			e.saveText()
 		}
 	}
-	if e.textDirty {
+	if e.textDirty && !e.textDue.IsZero() {
 		if !gtx.Now.Before(e.textDue) {
-			e.saveText()
+			e.commitText(true)
 		} else {
 			gtx.Execute(op.InvalidateCmd{At: e.textDue})
 		}

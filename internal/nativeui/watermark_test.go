@@ -275,3 +275,37 @@ func TestWatermarkPreviewBlockMotion(t *testing.T) {
 		t.Fatalf("animations disabled: %d != %d", width, end)
 	}
 }
+
+func TestWatermarkSpaceAfterAutosave(t *testing.T) {
+	s := newShell(nil)
+	e := &s.watermarkUI
+	e.connection = appstate.New(100, nil, nil, t.TempDir(), nil)
+	e.sync()
+	e.text.SetText("Red")
+	e.text.SetCaret(3, 3)
+	e.text.Insert(" ")
+	e.textDirty = true
+	now := time.Now()
+	e.textDue = now.Add(250 * time.Millisecond)
+	gtx := layout.Context{Now: now.Add(time.Second), Ops: new(op.Ops)}
+	s.updateWatermark(gtx)
+	gtx.Now = gtx.Now.Add(time.Second)
+	s.updateWatermark(gtx)
+	e.sync()
+	if a, b := e.text.Selection(); a != 4 || b != 4 || e.text.Text() != "Red " {
+		t.Fatalf("after pause: %q, caret %d/%d", e.text.Text(), a, b)
+	}
+	e.text.Insert("Hive")
+	e.textDirty = true
+	e.saveText()
+	if got := e.connection.Watermark().Text; got != "Red Hive" {
+		t.Fatalf("saved %q", got)
+	}
+	e.text.SetCaret(2, 2)
+	e.text.Insert(" ")
+	e.textDirty = true
+	e.saveText()
+	if got := e.connection.Watermark().Text; got != "Re d Hive" {
+		t.Fatalf("middle space: %q", got)
+	}
+}
