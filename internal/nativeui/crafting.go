@@ -26,6 +26,7 @@ type craftItem struct {
 	input              widget.Editor
 }
 type craftBranch struct {
+	exclude   widget.Clickable
 	click     widget.Clickable
 	collapsed bool
 	motion    tween
@@ -36,6 +37,7 @@ type scanResult struct {
 	err     error
 }
 type craftEditor struct {
+	excluded                                                     map[string]bool
 	wheel                                                        wheelMotion
 	review                                                       []*craftItem
 	unread                                                       int
@@ -116,7 +118,7 @@ func (e *craftEditor) calculate() {
 	if e.example {
 		counts = crafting.ExampleInventory()
 	}
-	result, err := crafting.Calculate(e.selected, n, counts)
+	result, err := crafting.CalculateWithExclusions(e.selected, n, counts, e.excluded)
 	if err != nil {
 		e.status = err.Error()
 		return
@@ -259,6 +261,9 @@ func (s *shell) updateCraft(gtx layout.Context) {
 		} else {
 			for _, r := range e.recipes {
 				if r.click.Clicked(gtx) {
+					if r.id != e.selected {
+						e.excluded = nil
+					}
 					e.selected, e.modal = r.id, ""
 					e.branches = map[string]*craftBranch{}
 					e.calculate()
@@ -333,7 +338,20 @@ func (s *shell) updateCraft(gtx layout.Context) {
 		e.amount.SetText(strconv.Itoa(max(1, min(9999, n+delta))))
 		e.calculate()
 	}
-	for _, b := range e.branches {
+	for path, b := range e.branches {
+		if b.exclude.Clicked(gtx) {
+			if e.excluded == nil {
+				e.excluded = make(map[string]bool)
+			}
+			if e.excluded[path] {
+				delete(e.excluded, path)
+			} else {
+				e.excluded[path] = true
+			}
+			b.collapsed = false
+			e.calculate()
+			return
+		}
 		if b.click.Clicked(gtx) {
 			b.collapsed = !b.collapsed
 		}

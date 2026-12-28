@@ -122,7 +122,7 @@ func (s *shell) craftTree(gtx layout.Context) layout.Dimensions {
 	if result.RecipeID == "" {
 		children = append(children, gap(18), layout.Rigid(s.configText("Choose a recipe to see its ingredients.", font.Normal, black.muted)), gap(12))
 	} else {
-		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return s.craftRows(gtx, result.Ingredients, "", 0) }))
+		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return s.craftRows(gtx, result.Ingredients, 0) }))
 		if result.HoneyCost > 0 {
 			children = append(children, layout.Rigid(s.rule), gap(10), layout.Rigid(s.configText("Honey   "+craftNumber(result.HoneyCost), font.SemiBold, rgb(0xffcb70))))
 		}
@@ -135,11 +135,11 @@ func (s *shell) craftTree(gtx layout.Context) layout.Dimensions {
 	return craftColumn(gtx, children...)
 }
 
-func (s *shell) craftRows(gtx layout.Context, rows []crafting.ItemRow, path string, depth int) layout.Dimensions {
+func (s *shell) craftRows(gtx layout.Context, rows []crafting.ItemRow, depth int) layout.Dimensions {
 	e := &s.craftUI
 	var children []layout.FlexChild
 	for i, row := range rows {
-		key := path + "/" + row.Item
+		key := row.Path
 		if e.branches == nil {
 			e.branches = map[string]*craftBranch{}
 		}
@@ -152,19 +152,19 @@ func (s *shell) craftRows(gtx layout.Context, rows []crafting.ItemRow, path stri
 			children = append(children, layout.Rigid(s.rule))
 		}
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			draw := func(gtx layout.Context) layout.Dimensions {
-				if b.click.Hovered() {
-					fillRounded(gtx, image.Pt(gtx.Constraints.Max.X, gtx.Dp(40)), 6, black.hover)
+			if b.click.Hovered() {
+				fillRounded(gtx, image.Pt(gtx.Constraints.Max.X, gtx.Dp(40)), 6, black.hover)
+			}
+			return layout.Inset{Top: 9, Bottom: 9, Left: unit.Dp(min(depth, 3) * 14)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				count := craftNumber(row.Have)
+				if _, known := e.saved[row.Item]; !known && !e.example {
+					count = "Unread"
 				}
-				return layout.Inset{Top: 9, Bottom: 9, Left: unit.Dp(min(depth, 3) * 14)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					count := craftNumber(row.Have)
-					if _, known := e.saved[row.Item]; !known && !e.example {
-						count = "Unread"
-					}
-					fg := rgb(0x89dfb0)
-					if row.Missing > 0 {
-						fg = rgb(0xff958b)
-					}
+				fg := rgb(0x89dfb0)
+				if row.Missing > 0 {
+					fg = rgb(0xff958b)
+				}
+				name := func(gtx layout.Context) layout.Dimensions {
 					return craftLine(gtx, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						if len(row.Children) == 0 {
 							return layout.Dimensions{Size: image.Pt(gtx.Dp(16), 1)}
@@ -175,29 +175,55 @@ func (s *shell) craftRows(gtx layout.Context, rows []crafting.ItemRow, path stri
 						}
 						return fixedIcon(gtx, newIcon(arrow), 16, black.muted)
 					}), gap(4), s.craftIcon(row.Item, 22), gap(8),
-						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return s.label(gtx, row.Name, 13, font.Medium, black.text) }), gap(4),
-						layout.Rigid(s.configText(count+" / "+craftNumber(row.Required), font.SemiBold, black.text)), gap(8),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							icon := icons.ActionCheckCircle
-							if row.Missing > 0 {
-								icon = icons.AlertError
-							}
-							return fixedIcon(gtx, newIcon(icon), 16, fg)
-						}))
-				})
-			}
-			if len(row.Children) > 0 {
-				return b.click.Layout(gtx, draw)
-			}
-			return draw(gtx)
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return s.label(gtx, row.Name, 13, font.Medium, black.text) }))
+				}
+				return craftLine(gtx, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					if len(row.Children) > 0 {
+						return b.click.Layout(gtx, name)
+					}
+					return name(gtx)
+				}), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return s.craftExcludeButton(gtx, b, row)
+				}), gap(4),
+					layout.Rigid(s.configText(count+" / "+craftNumber(row.Required), font.SemiBold, black.text)), gap(8),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						icon := icons.ActionCheckCircle
+						if row.Missing > 0 {
+							icon = icons.AlertError
+						}
+						return fixedIcon(gtx, newIcon(icon), 16, fg)
+					}))
+			})
 		}))
 		if len(row.Children) > 0 {
 			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return s.configsReveal(gtx, &b.motion, !b.collapsed, func(gtx layout.Context) layout.Dimensions { return s.craftRows(gtx, row.Children, key, depth+1) })
+				return s.configsReveal(gtx, &b.motion, !b.collapsed, func(gtx layout.Context) layout.Dimensions { return s.craftRows(gtx, row.Children, depth+1) })
 			}))
 		}
 	}
 	return craftColumn(gtx, children...)
+}
+
+func (s *shell) craftExcludeButton(gtx layout.Context, b *craftBranch, row crafting.ItemRow) layout.Dimensions {
+	if !row.Excluded && len(row.Children) == 0 {
+		return layout.Dimensions{}
+	}
+	return layout.Inset{Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return b.exclude.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			label, fg, bg := "Exclude", black.text, black.raised
+			if row.Excluded {
+				label, fg = "Include", rgb(0xffcb70)
+				bg = blendColor(bg, fg, .1)
+			}
+			if b.exclude.Hovered() || b.exclude.Pressed() {
+				bg = blendColor(bg, fg, .12)
+			}
+			size := image.Pt(gtx.Dp(62), gtx.Dp(24))
+			fillRounded(gtx, size, 5, bg)
+			gtx.Constraints = layout.Exact(size)
+			return layout.Center.Layout(gtx, s.configText(label, font.Medium, fg))
+		})
+	})
 }
 
 func (s *shell) craftMissing(gtx layout.Context) layout.Dimensions {

@@ -125,3 +125,50 @@ func TestCraftingNativeWorkflow(t *testing.T) {
 		t.Fatal(saved, e.saved, err, e.validation)
 	}
 }
+
+func TestCraftingExcludeToggle(t *testing.T) {
+	s := newShell(nil)
+	s.motion.enabled = false
+	s.selectTab(2)
+	e := &s.craftUI
+	e.init()
+	e.selected = "purple_potion"
+	e.calculate()
+	var ops op.Ops
+	gtx := layout.Context{Ops: &ops, Now: time.Now(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(360, 2000)}}
+	frame := func() int { ops.Reset(); s.updateCraft(gtx); return s.craftTree(gtx).Size.Y }
+	before := frame()
+	b := e.branches["/blue_extract"]
+	if b == nil {
+		t.Fatal("missing Blue Extract")
+	}
+	b.exclude.Click()
+	after := frame()
+	if !e.result.Ingredients[2].Excluded || len(e.result.Ingredients[2].Children) != 0 || after >= before {
+		t.Fatalf("exclude failed: %d -> %d", before, after)
+	}
+	e.plus.Click()
+	frame()
+	if !e.result.Ingredients[2].Excluded || e.result.Ingredients[2].Missing != 6 {
+		t.Fatal("amount change lost exclusion")
+	}
+	b.exclude.Click()
+	restored := frame()
+	if restored != before || len(e.result.Ingredients[2].Children) != 2 {
+		t.Fatal("include failed", restored)
+	}
+	t.Logf("Ingredients at 360 dp: %d -> %d -> %d dp", before, after, restored)
+	b.exclude.Click()
+	frame()
+	e.picker.Click()
+	frame()
+	for _, recipe := range e.recipes {
+		if recipe.id == "coconut_canister" {
+			recipe.click.Click()
+		}
+	}
+	frame()
+	if e.selected != "coconut_canister" || len(e.excluded) != 0 {
+		t.Fatal("recipe change retained exclusions")
+	}
+}
