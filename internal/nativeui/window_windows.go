@@ -3,6 +3,7 @@
 package nativeui
 
 import (
+	"bssvisuals/internal/webui"
 	"fmt"
 	"sync"
 
@@ -26,10 +27,10 @@ type Window struct {
 	choice     fontChoice
 	motion     motionChoice
 	overview   OverviewInfo
-	watermark  WatermarkConnection
+	watermark  *webui.Session
 }
 
-func NewWindow(logo []byte, overview OverviewInfo, watermark WatermarkConnection) *Window {
+func NewWindow(logo []byte, overview OverviewInfo, watermark *webui.Session) *Window {
 	return &Window{logo: logo, choice: defaultFontChoice(), motion: defaultMotionChoice(), overview: overview, watermark: watermark}
 }
 

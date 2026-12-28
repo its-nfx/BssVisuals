@@ -54,7 +54,7 @@ type imageImportResult struct {
 }
 
 type watermarkEditor struct {
-	connection                                                     WatermarkConnection
+	connection                                                     *webui.Session
 	chooseFile                                                     func() (string, error)
 	invalidate                                                     func()
 	importResult                                                   chan imageImportResult
@@ -105,8 +105,8 @@ func (e *watermarkEditor) block(kind string) *watermarkBlock {
 }
 
 func (e *watermarkEditor) sync() {
-	if e.connection.Read != nil {
-		state := e.connection.Read()
+	if e.connection != nil {
+		state := e.connection.Watermark()
 		if e.dragKind != "" && !slices.Equal(state.Blocks, e.state.Blocks) {
 			e.dragKind = ""
 			e.dragTarget = -1
@@ -157,9 +157,9 @@ func decodeWatermarkImage(src string) widget.Image {
 	return widget.Image{Src: paint.NewImageOp(img), Fit: widget.Contain, Position: layout.Center}
 }
 
-func (e *watermarkEditor) change(change map[string]any) bool {
-	var state appearance.Watermark
-	if err := e.connection.request(http.MethodPut, "/api/watermark", change, &state); err != nil {
+func (e *watermarkEditor) change(change webui.HUDChange) bool {
+	state, err := e.connection.UpdateHUD(change)
+	if err != nil {
 		e.status = err.Error()
 		return false
 	}
@@ -177,7 +177,7 @@ func (e *watermarkEditor) move(from, to int) {
 	kind := blocks[from]
 	blocks = slices.Delete(blocks, from, from+1)
 	blocks = slices.Insert(blocks, to, kind)
-	if e.change(map[string]any{"blocks": blocks}) {
+	if e.change(webui.HUDChange{Blocks: new(blocks)}) {
 		e.selected = kind
 	}
 }
@@ -218,7 +218,7 @@ func (e *watermarkEditor) saveText() {
 		e.text.SetText(e.state.Text)
 		return
 	}
-	if value != e.state.Text && !e.change(map[string]any{"text": value}) {
+	if value != e.state.Text && !e.change(webui.HUDChange{Text: new(value)}) {
 		e.text.SetText(e.state.Text)
 	}
 }
@@ -228,7 +228,7 @@ func (e *watermarkEditor) loadLibrary(err error) {
 		e.status = err.Error()
 		return
 	}
-	if e.connection.Session == nil {
+	if e.connection == nil {
 		return
 	}
 	result := e.connection.LibrarySnapshot()
@@ -303,7 +303,7 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 	e.sync()
 	if !e.active {
 		e.active = true
-		if e.libraryOpen && e.connection.Session != nil {
+		if e.libraryOpen && e.connection != nil {
 			e.loadLibrary(nil)
 		}
 	}
@@ -335,7 +335,7 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 	editable := e.state.Visible
 	if e.visible.Clicked(gtx) {
 		e.saveText()
-		e.change(map[string]any{"visible": !e.state.Visible})
+		e.change(webui.HUDChange{Visible: new(!e.state.Visible)})
 	}
 	editable = editable && e.state.Visible
 	if !e.state.Visible {
@@ -343,7 +343,7 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 		e.finishDrag(gtx, false)
 	}
 	if e.glow.Clicked(gtx) && editable {
-		e.change(map[string]any{"glow": !e.state.Glow})
+		e.change(webui.HUDChange{Glow: new(!e.state.Glow)})
 	}
 	if e.add.Clicked(gtx) && editable {
 		if len(e.state.Blocks) < len(e.blocks) {
@@ -362,7 +362,7 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 		}
 		if b.add.Clicked(gtx) && editable && !slices.Contains(e.state.Blocks, b.kind) {
 			blocks := append(slices.Clone(e.state.Blocks), b.kind)
-			if e.change(map[string]any{"blocks": blocks}) {
+			if e.change(webui.HUDChange{Blocks: new(blocks)}) {
 				e.selected = b.kind
 				e.picker = false
 			}
@@ -415,7 +415,7 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 		if blocks == nil {
 			blocks = []string{}
 		}
-		e.change(map[string]any{"blocks": blocks})
+		e.change(webui.HUDChange{Blocks: new(blocks)})
 	}
 	if e.library.Clicked(gtx) {
 		e.libraryOpen = !e.libraryOpen

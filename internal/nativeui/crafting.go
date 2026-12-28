@@ -1,6 +1,7 @@
 package nativeui
 
 import (
+	"bssvisuals/internal/webui"
 	"bytes"
 	"context"
 	"fmt"
@@ -177,8 +178,8 @@ func (e *craftEditor) draft() (map[string]int64, error) {
 	return counts, nil
 }
 
-func (e *craftEditor) startScan(c WatermarkConnection) {
-	if !e.synced || e.pending != nil || c.Session == nil {
+func (e *craftEditor) startScan(c *webui.Session) {
+	if !e.synced || e.pending != nil || c == nil {
 		return
 	}
 	ch := make(chan scanResult, 1)

@@ -35,7 +35,7 @@ func TestWatermarkBuilderSharedSettings(t *testing.T) {
 	defer session.Close()
 	s := newShell(logo)
 	e := &s.watermarkUI
-	e.connection = WatermarkConnection{Read: session.Watermark, Session: session, URL: session.URL()}
+	e.connection = session
 	s.selectTab(1)
 	gtx := layout.Context{Now: time.Now()}
 	s.update(gtx)

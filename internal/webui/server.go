@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -95,138 +96,17 @@ func Start(sticker string, top int32, updates chan<- struct{}, builtins map[stri
 		json.NewEncoder(w).Encode(s.Watermark())
 	})
 	mux.HandleFunc("PUT /api/watermark", func(w http.ResponseWriter, r *http.Request) {
-		var change struct {
-			BuffPanel         *appearance.BuffPanelSettings `json:"buffPanel"`
-			WatermarkPosition *appearance.HUDPosition       `json:"watermarkPosition"`
-			BuffPosition      *appearance.HUDPosition       `json:"buffPosition"`
-			Visible           *bool                         `json:"visible"`
-			Text              *string                       `json:"text"`
-			Top               *int32                        `json:"top"`
-			Bottom            *bool                         `json:"bottom"`
-			Scale             *int                          `json:"scale"`
-			Opacity           *int                          `json:"opacity"`
-			BuffScale         *int                          `json:"buffScale"`
-			BuffOpacity       *int                          `json:"buffOpacity"`
-			Font              *string                       `json:"font"`
-			BSSStyle          *bool                         `json:"bssStyle"`
-			Accent            *string                       `json:"accent"`
-			Glow              *bool                         `json:"glow"`
-			Blocks            *[]string                     `json:"blocks"`
-		}
+		var change HUDChange
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
 		decoder.DisallowUnknownFields()
-		if decoder.Decode(&change) != nil || decoder.Decode(new(any)) != io.EOF ||
-			(change.BuffPanel == nil && change.WatermarkPosition == nil && change.BuffPosition == nil && change.Visible == nil && change.Text == nil && change.Top == nil && change.Bottom == nil && change.Scale == nil && change.Opacity == nil && change.BuffScale == nil && change.BuffOpacity == nil && change.Font == nil && change.BSSStyle == nil && change.Accent == nil && change.Glow == nil && change.Blocks == nil) {
+		if decoder.Decode(&change) != nil || decoder.Decode(new(any)) != io.EOF {
 			http.Error(w, "Invalid watermark setting", http.StatusBadRequest)
 			return
 		}
-		if change.Text != nil {
-			text := strings.TrimSpace(*change.Text)
-			if !validWatermarkText(text) {
-				http.Error(w, "Use 1–32 characters for the watermark text", http.StatusBadRequest)
-				return
-			}
-			change.Text = &text
-		}
-		if change.Top != nil && (*change.Top < 0 || *change.Top > 240) {
-			http.Error(w, "Use a top offset between 0 and 240 px", http.StatusBadRequest)
+		state, err := s.UpdateHUD(change)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
-		}
-		if change.Scale != nil && !appearance.ValidWatermarkScale(*change.Scale) {
-			http.Error(w, "Unknown watermark scale", http.StatusBadRequest)
-			return
-		}
-		if change.BuffScale != nil && !appearance.ValidWatermarkScale(*change.BuffScale) {
-			http.Error(w, "Unknown buff panel scale", http.StatusBadRequest)
-			return
-		}
-		if (change.Opacity != nil && !appearance.ValidOpacity(*change.Opacity)) || (change.BuffOpacity != nil && !appearance.ValidOpacity(*change.BuffOpacity)) {
-			http.Error(w, "Use opacity between 0 and 100 percent", http.StatusBadRequest)
-			return
-		}
-		if change.Font != nil {
-			if !appearance.ValidFont(*change.Font) {
-				http.Error(w, "Unknown font", http.StatusBadRequest)
-				return
-			}
-		}
-		if change.Accent != nil && !validAccent(*change.Accent) {
-			http.Error(w, "Unknown accent", http.StatusBadRequest)
-			return
-		}
-		if change.Blocks != nil && !validBlocks(*change.Blocks) {
-			http.Error(w, "Choose each supported block at most once", http.StatusBadRequest)
-			return
-		}
-		for _, position := range []*appearance.HUDPosition{change.WatermarkPosition, change.BuffPosition} {
-			if position != nil && !position.Valid() {
-				http.Error(w, "Place the HUD outside the protected zones.", http.StatusBadRequest)
-				return
-			}
-		}
-		s.mu.Lock()
-		previous := s.watermark
-		if change.BuffPanel != nil {
-			s.watermark.BuffPanel = *change.BuffPanel
-		}
-		if change.WatermarkPosition != nil {
-			s.watermark.WatermarkPosition = *change.WatermarkPosition
-		}
-		if change.BuffPosition != nil {
-			s.watermark.BuffPosition = *change.BuffPosition
-		}
-		if change.Visible != nil {
-			s.watermark.Visible = *change.Visible
-		}
-		if change.Text != nil {
-			s.watermark.Text = *change.Text
-		}
-		if change.Top != nil {
-			s.watermark.Top = *change.Top
-		}
-		if change.Bottom != nil {
-			s.watermark.Bottom = *change.Bottom
-		}
-		if change.Scale != nil {
-			s.watermark.Scale = *change.Scale
-		}
-		if change.Opacity != nil {
-			s.watermark.Opacity = *change.Opacity
-		}
-		if change.BuffScale != nil {
-			s.watermark.BuffScale = *change.BuffScale
-		}
-		if change.BuffOpacity != nil {
-			s.watermark.BuffOpacity = *change.BuffOpacity
-		}
-		if change.Font != nil {
-			s.watermark.Font = *change.Font
-		}
-		if change.BSSStyle != nil {
-			s.watermark.BSSStyle = *change.BSSStyle
-		}
-		if change.Accent != nil {
-			s.watermark.Accent = *change.Accent
-		}
-		if change.Glow != nil {
-			s.watermark.Glow = *change.Glow
-		}
-		if change.Blocks != nil {
-			s.watermark.Blocks = *change.Blocks
-		}
-		if change.BuffPanel != nil || change.WatermarkPosition != nil || change.BuffPosition != nil || change.Text != nil || change.Top != nil || change.Bottom != nil || change.Scale != nil || change.Opacity != nil || change.BuffScale != nil || change.BuffOpacity != nil || change.Font != nil || change.BSSStyle != nil || change.Accent != nil || change.Glow != nil || change.Blocks != nil {
-			if err := s.saveConfig(); err != nil {
-				s.watermark = previous
-				s.mu.Unlock()
-				writeConfigError(w, err)
-				return
-			}
-		}
-		state := s.watermark
-		s.mu.Unlock()
-		select {
-		case updates <- struct{}{}:
-		default:
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(state)
@@ -338,4 +218,128 @@ func (s *Session) Close() {
 	if s.server.Shutdown(ctx) != nil {
 		s.server.Close()
 	}
+}
+
+type HUDChange struct {
+	BuffPanel         *appearance.BuffPanelSettings `json:"buffPanel"`
+	WatermarkPosition *appearance.HUDPosition       `json:"watermarkPosition"`
+	BuffPosition      *appearance.HUDPosition       `json:"buffPosition"`
+	Visible           *bool                         `json:"visible"`
+	Text              *string                       `json:"text"`
+	Top               *int32                        `json:"top"`
+	Bottom            *bool                         `json:"bottom"`
+	Scale             *int                          `json:"scale"`
+	Opacity           *int                          `json:"opacity"`
+	BuffScale         *int                          `json:"buffScale"`
+	BuffOpacity       *int                          `json:"buffOpacity"`
+	Font              *string                       `json:"font"`
+	BSSStyle          *bool                         `json:"bssStyle"`
+	Accent            *string                       `json:"accent"`
+	Glow              *bool                         `json:"glow"`
+	Blocks            *[]string                     `json:"blocks"`
+}
+
+func (s *Session) UpdateHUD(change HUDChange) (appearance.Watermark, error) {
+	if s == nil {
+		return appearance.Watermark{}, fmt.Errorf("Settings are unavailable")
+	}
+	if change == (HUDChange{}) {
+		return appearance.Watermark{}, fmt.Errorf("Invalid watermark setting")
+	}
+	if change.Text != nil {
+		text := strings.TrimSpace(*change.Text)
+		if !validWatermarkText(text) {
+			return appearance.Watermark{}, fmt.Errorf("Use 1–32 characters for the watermark text")
+		}
+		change.Text = &text
+	}
+	if change.Top != nil && (*change.Top < 0 || *change.Top > 240) {
+		return appearance.Watermark{}, fmt.Errorf("Use a top offset between 0 and 240 px")
+	}
+	if change.Scale != nil && !appearance.ValidWatermarkScale(*change.Scale) {
+		return appearance.Watermark{}, fmt.Errorf("Unknown watermark scale")
+	}
+	if change.BuffScale != nil && !appearance.ValidWatermarkScale(*change.BuffScale) {
+		return appearance.Watermark{}, fmt.Errorf("Unknown buff panel scale")
+	}
+	if (change.Opacity != nil && !appearance.ValidOpacity(*change.Opacity)) || (change.BuffOpacity != nil && !appearance.ValidOpacity(*change.BuffOpacity)) {
+		return appearance.Watermark{}, fmt.Errorf("Use opacity between 0 and 100 percent")
+	}
+	if change.Font != nil {
+		if !appearance.ValidFont(*change.Font) {
+			return appearance.Watermark{}, fmt.Errorf("Unknown font")
+		}
+	}
+	if change.Accent != nil && !validAccent(*change.Accent) {
+		return appearance.Watermark{}, fmt.Errorf("Unknown accent")
+	}
+	if change.Blocks != nil && !validBlocks(*change.Blocks) {
+		return appearance.Watermark{}, fmt.Errorf("Choose each supported block at most once")
+	}
+	for _, position := range []*appearance.HUDPosition{change.WatermarkPosition, change.BuffPosition} {
+		if position != nil && !position.Valid() {
+			return appearance.Watermark{}, fmt.Errorf("Place the HUD outside the protected zones.")
+		}
+	}
+	s.mu.Lock()
+	previous := s.watermark
+	if change.BuffPanel != nil {
+		s.watermark.BuffPanel = *change.BuffPanel
+	}
+	if change.WatermarkPosition != nil {
+		s.watermark.WatermarkPosition = *change.WatermarkPosition
+	}
+	if change.BuffPosition != nil {
+		s.watermark.BuffPosition = *change.BuffPosition
+	}
+	if change.Visible != nil {
+		s.watermark.Visible = *change.Visible
+	}
+	if change.Text != nil {
+		s.watermark.Text = *change.Text
+	}
+	if change.Top != nil {
+		s.watermark.Top = *change.Top
+	}
+	if change.Bottom != nil {
+		s.watermark.Bottom = *change.Bottom
+	}
+	if change.Scale != nil {
+		s.watermark.Scale = *change.Scale
+	}
+	if change.Opacity != nil {
+		s.watermark.Opacity = *change.Opacity
+	}
+	if change.BuffScale != nil {
+		s.watermark.BuffScale = *change.BuffScale
+	}
+	if change.BuffOpacity != nil {
+		s.watermark.BuffOpacity = *change.BuffOpacity
+	}
+	if change.Font != nil {
+		s.watermark.Font = *change.Font
+	}
+	if change.BSSStyle != nil {
+		s.watermark.BSSStyle = *change.BSSStyle
+	}
+	if change.Accent != nil {
+		s.watermark.Accent = *change.Accent
+	}
+	if change.Glow != nil {
+		s.watermark.Glow = *change.Glow
+	}
+	if change.Blocks != nil {
+		s.watermark.Blocks = slices.Clone(*change.Blocks)
+	}
+	if (HUDChange{Visible: change.Visible}) != change {
+		if err := s.saveConfig(); err != nil {
+			s.watermark = previous
+			s.mu.Unlock()
+			return appearance.Watermark{}, configError(err)
+		}
+	}
+	state := s.watermark
+	s.mu.Unlock()
+	s.notifyHUD()
+	return state, nil
 }

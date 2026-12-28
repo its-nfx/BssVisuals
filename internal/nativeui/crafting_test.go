@@ -54,7 +54,7 @@ func TestCraftingNativeWorkflow(t *testing.T) {
 	})
 	s := newShell(nil)
 	s.motion.enabled = false
-	c := WatermarkConnection{Session: session}
+	c := session
 	s.watermarkUI.connection = c
 	s.overviewUI.info.InventorySaved = session.InventorySavedAt
 	if err := c.SaveInventory(map[string]int64{"turpentine": 1}); err != nil {

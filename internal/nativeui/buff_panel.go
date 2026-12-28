@@ -1,12 +1,13 @@
 package nativeui
 
 import (
+	"bssvisuals/internal/webui"
 	"embed"
 	"encoding/base64"
 	"fmt"
 	"image"
 	"image/color"
-	"net/http"
+
 	"sync"
 	"time"
 
@@ -53,8 +54,8 @@ func (e *buffPanelEditor) setIcons(sources []string) {
 func (s *shell) updateBuffPanel(gtx layout.Context) {
 	e := &s.buffUI
 	connection := s.watermarkUI.connection
-	if connection.Read != nil {
-		e.state = connection.Read()
+	if connection != nil {
+		e.state = connection.Watermark()
 	}
 	if !gtx.Now.IsZero() {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(time.Second)})
@@ -85,8 +86,8 @@ func (s *shell) updateBuffPanel(gtx layout.Context) {
 	if p == e.state.BuffPanel {
 		return
 	}
-	var state appearance.Watermark
-	if err := connection.request(http.MethodPut, "/api/watermark", map[string]any{"buffPanel": p}, &state); err != nil {
+	state, err := connection.UpdateHUD(webui.HUDChange{BuffPanel: &p})
+	if err != nil {
 		e.status = err.Error()
 		return
 	}

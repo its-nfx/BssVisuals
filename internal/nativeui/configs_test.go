@@ -56,7 +56,7 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 	}
 	defer settings.Close()
 	s := newShell(nil)
-	s.watermarkUI.connection = WatermarkConnection{Session: settings, Read: settings.Watermark, URL: settings.URL()}
+	s.watermarkUI.connection = settings
 	s.selectTab(3)
 	var ops op.Ops
 	gtx := layout.Context{
@@ -222,7 +222,7 @@ func TestConfigsImportExport(t *testing.T) {
 	}
 
 	s := newShell(nil)
-	s.watermarkUI.connection = WatermarkConnection{Session: settings, Read: settings.Watermark, URL: settings.URL()}
+	s.watermarkUI.connection = settings
 	s.selectTab(3)
 	var ops op.Ops
 	gtx := layout.Context{

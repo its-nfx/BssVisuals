@@ -2,7 +2,7 @@ package nativeui
 
 import (
 	"image"
-	"net/http"
+
 	"strconv"
 	"testing"
 	"time"
@@ -239,7 +239,7 @@ func TestHUDEditorSelector(t *testing.T) {
 	}
 	defer settings.Close()
 	s := newShell(nil)
-	s.watermarkUI.connection = WatermarkConnection{Read: settings.Watermark, URL: settings.URL()}
+	s.watermarkUI.connection = settings
 	s.openFeature(1, "visuals/hud")
 	var ops op.Ops
 	gtx := layout.Context{
@@ -248,10 +248,9 @@ func TestHUDEditorSelector(t *testing.T) {
 		Constraints: layout.Exact(image.Pt(1040, 620)),
 	}
 	e := &s.hudUI
-	save := func(change map[string]any) {
+	save := func(change webui.HUDChange) {
 		t.Helper()
-		var state appearance.Watermark
-		if err := s.watermarkUI.connection.request(http.MethodPut, "/api/watermark", change, &state); err != nil {
+		if _, err := settings.UpdateHUD(change); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -265,7 +264,7 @@ func TestHUDEditorSelector(t *testing.T) {
 		t.Fatalf("disabled Buff Panel changed selection to %q", e.selected)
 	}
 
-	save(map[string]any{"buffPanel": map[string]any{"enabled": true}})
+	save(webui.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true}})
 	s.update(gtx)
 	e.buffTab.Click()
 	s.update(gtx)
@@ -273,7 +272,7 @@ func TestHUDEditorSelector(t *testing.T) {
 		t.Fatalf("selected after enabling and clicking Buff Panel = %q", e.selected)
 	}
 
-	save(map[string]any{"visible": false})
+	save(webui.HUDChange{Visible: new(false)})
 	s.update(gtx)
 	if e.selected != hudOverlayBuff {
 		t.Fatalf("disabled Watermark did not hand selection to Buff Panel: %q", e.selected)
@@ -287,7 +286,7 @@ func TestHUDEditorSelector(t *testing.T) {
 		t.Fatalf("disabled Watermark click changed selection to %q", e.selected)
 	}
 
-	save(map[string]any{"buffPanel": map[string]any{"enabled": false}})
+	save(webui.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: false}})
 	s.update(gtx)
 	if e.selected != "" {
 		t.Fatalf("both disabled selection = %q, want empty", e.selected)
@@ -305,7 +304,7 @@ func TestHUDEditorSelector(t *testing.T) {
 		t.Fatal("disabled overlay save mutated state")
 	}
 
-	save(map[string]any{"visible": true})
+	save(webui.HUDChange{Visible: new(true)})
 	s.update(gtx)
 	if e.selected != hudOverlayWatermark {
 		t.Fatalf("selection after re-enabling Watermark = %q", e.selected)
@@ -314,13 +313,13 @@ func TestHUDEditorSelector(t *testing.T) {
 		t.Fatalf("enabled/disabled order = %v", got)
 	}
 
-	save(map[string]any{"buffPanel": map[string]any{"enabled": true}})
+	save(webui.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true}})
 	e.buffTab.Click()
 	s.update(gtx)
 	if e.selected != hudOverlayBuff {
 		t.Fatalf("selection after enabling Buff Panel = %q", e.selected)
 	}
-	save(map[string]any{"visible": false, "buffPanel": map[string]any{"enabled": false}})
+	save(webui.HUDChange{Visible: new(false), BuffPanel: &appearance.BuffPanelSettings{Enabled: false}})
 	s.update(gtx)
 	if e.selected != "" {
 		t.Fatalf("both disabled selection = %q, want empty", e.selected)
@@ -338,9 +337,8 @@ func TestHUDEditorSharedSettings(t *testing.T) {
 	}
 	defer settings.Close()
 	s := newShell(nil)
-	s.watermarkUI.connection = WatermarkConnection{Read: settings.Watermark, URL: settings.URL()}
-	var initial appearance.Watermark
-	if err := s.watermarkUI.connection.request(http.MethodPut, "/api/watermark", map[string]any{"buffPanel": map[string]any{"enabled": true}}, &initial); err != nil {
+	s.watermarkUI.connection = settings
+	if _, err := settings.UpdateHUD(webui.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true}}); err != nil {
 		t.Fatal(err)
 	}
 	s.openFeature(1, "visuals/hud")
@@ -460,7 +458,7 @@ func TestHUDOverlayDrag(t *testing.T) {
 	}
 	defer settings.Close()
 	s := newShell(nil)
-	s.watermarkUI.connection = WatermarkConnection{Read: settings.Watermark, URL: settings.URL()}
+	s.watermarkUI.connection = settings
 	s.openFeature(1, "visuals/hud")
 	var ops op.Ops
 	var router input.Router
@@ -514,7 +512,7 @@ func TestHUDSliderPointer(t *testing.T) {
 	}
 	defer settings.Close()
 	s := newShell(nil)
-	s.watermarkUI.connection = WatermarkConnection{Read: settings.Watermark, URL: settings.URL()}
+	s.watermarkUI.connection = settings
 	s.openFeature(1, "visuals/hud")
 	slider := &s.hudUI.watermarkScale
 	var ops op.Ops

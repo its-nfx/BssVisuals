@@ -105,7 +105,7 @@ func run() {
 		InventorySaved: settings.InventorySavedAt, ProfileName: settings.ProfileName, UsageCounts: settings.UsageCounts, RecordFeatureUse: settings.RecordFeatureUse,
 		OpenDiscord:    func() bool { return winapi.OpenBrowser("https://discord.gg/6cjdnH5Usc") },
 		ReadRobloxSync: controller.State, SetRobloxSync: controller.SetEnabled, Exit: settings.RequestExit,
-	}, nativeui.WatermarkConnection{Session: settings, Read: settings.Watermark, URL: settings.URL()})
+	}, settings)
 	settings.SetNativeOpener(nativeWindow.Open)
 	nativeWindow.Open()
 	select {

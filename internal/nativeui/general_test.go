@@ -20,7 +20,7 @@ func TestGeneralSettings(t *testing.T) {
 	}
 	defer settings.Close()
 	s := newShell(nil)
-	s.watermarkUI.connection = WatermarkConnection{Read: settings.Watermark, URL: settings.URL()}
+	s.watermarkUI.connection = settings
 	s.openFeature(1, "visuals/general")
 	var ops op.Ops
 	gtx := layout.Context{

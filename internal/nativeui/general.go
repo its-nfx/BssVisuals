@@ -1,10 +1,10 @@
 package nativeui
 
 import (
+	"bssvisuals/internal/webui"
 	"image"
 	"image/color"
 	"math"
-	"net/http"
 
 	"bssvisuals/internal/appearance"
 	"gioui.org/f32"
@@ -111,7 +111,7 @@ func (s *shell) updateMiscPage(gtx layout.Context) {
 	state := s.watermarkUI.state
 	e.enabled = true
 	e.syncState(state)
-	change := map[string]any{}
+	var change webui.HUDChange
 	for _, dropdown := range []*generalDropdown{&e.font, &e.hud, &e.accent} {
 		if dropdown.disabled && dropdown.open {
 			dropdown.open = false
@@ -135,25 +135,25 @@ func (s *shell) updateMiscPage(gtx layout.Context) {
 				switch dropdown {
 				case &e.font:
 					if state.Font != value {
-						change["font"] = value
+						change.Font = &value
 					}
 				case &e.hud:
 					if state.BSSStyle != (value == "bss") {
-						change["bssStyle"] = value == "bss"
+						change.BSSStyle = new(value == "bss")
 					}
 				case &e.accent:
 					if e.accent.selected != value {
-						change["accent"] = value
+						change.Accent = &value
 					}
 				}
 			}
 		}
 	}
-	if len(change) == 0 {
+	if change == (webui.HUDChange{}) {
 		return
 	}
-	var updated appearance.Watermark
-	if err := s.watermarkUI.connection.request(http.MethodPut, "/api/watermark", change, &updated); err != nil {
+	updated, err := s.watermarkUI.connection.UpdateHUD(change)
+	if err != nil {
 		e.status = err.Error()
 		return
 	}

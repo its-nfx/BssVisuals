@@ -1,11 +1,12 @@
 package nativeui
 
 import (
+	"bssvisuals/internal/webui"
 	"fmt"
 	"image"
 	"image/color"
 	"math"
-	"net/http"
+
 	"strconv"
 	"strings"
 	"time"
@@ -428,8 +429,19 @@ func (s *shell) updateHUDSlider(gtx layout.Context, slider *hudSlider, field str
 	}
 	if slider.interacting || slider.dirty {
 		if value != saved {
-			var state appearance.Watermark
-			if err := s.watermarkUI.connection.request(http.MethodPut, "/api/watermark", map[string]any{field: value}, &state); err != nil {
+			var change webui.HUDChange
+			switch field {
+			case "scale":
+				change.Scale = &value
+			case "opacity":
+				change.Opacity = &value
+			case "buffScale":
+				change.BuffScale = &value
+			case "buffOpacity":
+				change.BuffOpacity = &value
+			}
+			state, err := s.watermarkUI.connection.UpdateHUD(change)
+			if err != nil {
 				e.setStatus(err.Error(), true)
 				hudSliderSet(&slider.value, saved, lo, hi)
 			} else {
@@ -566,16 +578,15 @@ func (s *shell) saveHUDPosition(key string, point hudPoint) bool {
 	}
 	e.setStatus(hudPlacementSaving, false)
 	centerX := point.X == (appearance.HUDWidth-size.W)/2
-	change := map[string]any{
-		key: map[string]any{
-			"custom":  true,
-			"x":       point.X,
-			"y":       point.Y,
-			"centerX": centerX,
-		},
+	pos := &appearance.HUDPosition{Custom: true, X: point.X, Y: point.Y, CenterX: centerX}
+	var change webui.HUDChange
+	if key == hudOverlayBuff {
+		change.BuffPosition = pos
+	} else {
+		change.WatermarkPosition = pos
 	}
-	var state appearance.Watermark
-	if err := s.watermarkUI.connection.request(http.MethodPut, "/api/watermark", change, &state); err != nil {
+	state, err := s.watermarkUI.connection.UpdateHUD(change)
+	if err != nil {
 		e.setStatus(hudPlacementSaveFailed, true)
 		return false
 	}
