@@ -138,9 +138,8 @@ func CalculateWithExclusions(recipeID string, quantity int64, inventory map[stri
 	}
 
 	remaining := make(map[string]int64, len(inventory))
-	original := make(map[string]int64, len(inventory))
 	for item, count := range inventory {
-		remaining[item], original[item] = count, count
+		remaining[item] = count
 	}
 	baseUsed := make(map[string]int64)
 	baseDemand := make(map[string]int64)
