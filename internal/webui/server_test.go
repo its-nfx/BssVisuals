@@ -1,12 +1,12 @@
 package webui
 
 import (
+	"bssvisuals/internal/appearance"
 	"bytes"
 	"encoding/json"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,15 +16,12 @@ func TestBSSVConfigMigration(t *testing.T) {
 	dir := t.TempDir()
 	start := func() *Session {
 		t.Helper()
-		s, err := Start("", 100, nil, nil, dir, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(s.Close)
+		s := New(100, nil, nil, dir, nil)
+
 		return s
 	}
-	session := start()
-	session.Close()
+	start()
+
 	current := filepath.Join(dir, "Current.bssv")
 	profiles := filepath.Join(dir, "Profiles")
 	defaultPath := filepath.Join(profiles, "Default.bssv")
@@ -71,7 +68,7 @@ func TestBSSVConfigMigration(t *testing.T) {
 	if migrated.Watermark().Text != "Legacy current" {
 		t.Fatal("legacy Current.json was not loaded")
 	}
-	migrated.Close()
+
 	for path, want := range map[string][]byte{
 		current: legacyData, defaultPath: defaultData, filepath.Join(profiles, "Farm.bssv"): data,
 		filepath.Join(profiles, "Farm (legacy 1).bssv"): legacyData,
@@ -92,7 +89,7 @@ func TestBSSVConfigMigration(t *testing.T) {
 	if restarted.Watermark().Text != "Legacy current" {
 		t.Fatal("BSSV current was not restored")
 	}
-	restarted.Close()
+
 	// Старый EXE мог снова создать Current.json; текущий BSSV имеет приоритет.
 	legacyCurrent := filepath.Join(dir, "Current.json")
 	if err := os.WriteFile(legacyCurrent, data, 0600); err != nil {
@@ -113,34 +110,13 @@ func TestSharedLibraryMigration(t *testing.T) {
 	builtins := map[string]string{"Photon Bee": photon}
 	start := func() *Session {
 		t.Helper()
-		session, err := Start("", 100, nil, builtins, dir, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(session.Close)
+		session := New(100, nil, builtins, dir, nil)
+
 		return session
 	}
 	session := start()
 	if name := session.ProfileName(); name != defaultProfileName {
 		t.Fatalf("new profile name = %s", name)
-	}
-	request := func(method, path, body string, want int) {
-		t.Helper()
-		req, err := http.NewRequest(method, session.URL()+path, strings.NewReader(body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("Origin", session.URL())
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != want {
-			b, _ := io.ReadAll(resp.Body)
-			t.Fatalf("%s %s: %d %s", method, path, resp.StatusCode, b)
-		}
 	}
 	if err := session.UploadImage("Pixel.png", pixel); err != nil {
 		t.Fatal(err)
@@ -170,7 +146,7 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if name := session.ProfileName(); name != "Farm.bssv" {
 		t.Fatalf("saved profile name = %s", name)
 	}
-	session.Close()
+
 	currentPath := filepath.Join(dir, currentConfigName)
 	data, err := os.ReadFile(currentPath)
 	if err != nil {
@@ -219,11 +195,15 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if name := session.ProfileName(); name != "Farm.bssv" {
 		t.Fatalf("unselected upload altered profile name = %s", name)
 	}
-	request("PUT", "/api/watermark", `{"glow":true}`, 200)
+	if _, err := session.UpdateHUD(HUDChange{Glow: new(true)}); err != nil {
+		t.Fatal(err)
+	}
 	if name := session.ProfileName(); name != currentConfigName {
 		t.Fatalf("edited profile name = %s", name)
 	}
-	request("PUT", "/api/watermark", `{"glow":false}`, 200)
+	if _, err := session.UpdateHUD(HUDChange{Glow: new(false)}); err != nil {
+		t.Fatal(err)
+	}
 	if name := session.ProfileName(); name != "Farm.bssv" {
 		t.Fatalf("restored profile name = %s", name)
 	}
@@ -248,7 +228,7 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if snapshot := session.LibrarySnapshot(); len(snapshot.Images) != 2 || snapshot.Pinned != "Photon Bee" || snapshot.Sticker != photon {
 		t.Fatalf("missing image fallback: %+v", snapshot)
 	}
-	session.Close()
+
 	session = start()
 	if snapshot := session.LibrarySnapshot(); len(snapshot.Images) != 2 || snapshot.Pinned != "Photon Bee" {
 		t.Fatalf("restart lost shared library: %+v", snapshot)
@@ -268,7 +248,7 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if name := session.ProfileName(); name != currentConfigName {
 		t.Fatalf("deleted profile name = %s", name)
 	}
-	session.Close()
+
 	session = start()
 	if name := session.ProfileName(); name != currentConfigName {
 		t.Fatalf("deleted profile name after restart = %s", name)
@@ -279,38 +259,16 @@ func TestFeatureUsage(t *testing.T) {
 	dir := t.TempDir()
 	start := func() *Session {
 		t.Helper()
-		session, err := Start("", 100, nil, nil, dir, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(session.Close)
+		session := New(100, nil, nil, dir, nil)
+
 		return session
 	}
 	session := start()
-	post := func(origin, body string) int {
-		t.Helper()
-		req, err := http.NewRequest("POST", session.URL()+"/api/usage", strings.NewReader(body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("Origin", origin)
-		req.Header.Set("Content-Type", "application/json")
-		client := &http.Client{Timeout: time.Second}
-		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		return resp.StatusCode
+	if session.RecordFeatureUse("unknown") == nil {
+		t.Fatal("accepted invalid feature")
 	}
-	if code := post("https://example.com", `{"feature":"visuals/hud"}`); code != http.StatusForbidden {
-		t.Fatalf("foreign origin: HTTP %d", code)
-	}
-	if code := post(session.URL(), `{"feature":"unknown"}`); code != http.StatusBadRequest {
-		t.Fatalf("invalid feature: HTTP %d", code)
-	}
-	if code := post(session.URL(), `{"feature":"visuals/hud"}`); code != http.StatusNoContent {
-		t.Fatalf("valid feature: HTTP %d", code)
+	if err := session.RecordFeatureUse("visuals/hud"); err != nil {
+		t.Fatal(err)
 	}
 	if err := session.RecordFeatureUse("visuals/hud"); err != nil {
 		t.Fatal(err)
@@ -326,7 +284,7 @@ func TestFeatureUsage(t *testing.T) {
 	if session.UsageCounts()["config"] != 1 {
 		t.Fatal("snapshot must not expose mutable counters")
 	}
-	session.Close()
+
 	restored := start().UsageCounts()
 	if restored["visuals/hud"] != 2 || restored["config"] != 1 || len(restored) != 2 {
 		t.Fatalf("usage was not restored: %v", restored)
@@ -338,11 +296,8 @@ func TestWatermarkSession(t *testing.T) {
 	builtins := map[string]string{
 		"Bee": "data:image/webp;base64,AA==", "Bear": "data:image/webp;base64,AQ==",
 	}
-	session, err := Start("data:image/webp;base64,AA==", 58, nil, builtins, configDir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer session.Close()
+	session := New(58, nil, builtins, configDir, nil)
+
 	profilesDir := filepath.Join(configDir, "Profiles")
 	for _, folder := range []string{profilesDir, filepath.Join(configDir, "library")} {
 		if info, err := os.Stat(folder); err != nil || !info.IsDir() {
@@ -350,55 +305,6 @@ func TestWatermarkSession(t *testing.T) {
 		}
 	}
 
-	client := &http.Client{Timeout: time.Second}
-	request := func(method, path, origin, body string) (int, string) {
-		t.Helper()
-		req, err := http.NewRequest(method, session.URL()+path, strings.NewReader(body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("Origin", origin)
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		data, err := io.ReadAll(resp.Body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return resp.StatusCode, string(data)
-	}
-
-	for _, path := range []string{
-		"/", "/index.html", "/settings.js", "/settings.css", "/crafting.js", "/crafting.css",
-		"/blocks.js", "/watermark.css", "/inter.woff2", "/fonts.css", "/fonts/roboto.ttf",
-		"/logo.webp", "/buff-icons/red_boost_icon.png",
-	} {
-		if code, _ := request("GET", path, "", ""); code != http.StatusNotFound {
-			t.Errorf("removed WebUI asset %s: HTTP %d", path, code)
-		}
-	}
-	if code, _ := request("GET", "/api/watermark", "", ""); code != http.StatusOK {
-		t.Fatalf("settings API: HTTP %d", code)
-	}
-	if code, _ := request("POST", "/api/native/open", session.URL(), "{}"); code != http.StatusServiceUnavailable {
-		t.Fatalf("native UI without opener: HTTP %d", code)
-	}
-	nativeOpened := make(chan struct{}, 1)
-	session.SetNativeOpener(func() { nativeOpened <- struct{}{} })
-	if code, _ := request("POST", "/api/native/open", "https://example.com", "{}"); code != http.StatusForbidden {
-		t.Fatalf("native UI accepted a foreign origin: HTTP %d", code)
-	}
-	if code, _ := request("POST", "/api/native/open", session.URL(), "{}"); code != http.StatusNoContent {
-		t.Fatalf("native UI could not be opened: HTTP %d", code)
-	}
-	select {
-	case <-nativeOpened:
-	default:
-		t.Fatal("native UI opener was not invoked")
-	}
 	initial, err := os.ReadFile(filepath.Join(profilesDir, "Default.bssv"))
 	if err != nil {
 		t.Fatal(err)
@@ -457,54 +363,48 @@ func TestWatermarkSession(t *testing.T) {
 	if !session.Watermark().Visible {
 		t.Fatal("watermark must start enabled")
 	}
-	if code, _ := request("PUT", "/api/watermark", "https://example.com", `{"visible":false}`); code != 403 {
-		t.Fatalf("cross-origin change: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{}); err == nil {
+		t.Fatalf("missing visible setting: %v", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{}`); code != 400 {
-		t.Fatalf("missing visible setting: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Visible: new(false)}); err != nil || session.Watermark().Visible {
+		t.Fatalf("watermark not disabled: %v", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"visible":false}`); code != 200 || session.Watermark().Visible {
-		t.Fatalf("watermark not disabled: HTTP %d", code)
-	}
-	if code, body := request("GET", "/api/watermark", "", ""); code != 200 || !strings.Contains(body, `"visible":false`) {
-		t.Fatalf("state not updated: HTTP %d %s", code, body)
-	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"visible":true,"text":"Flower run","top":74}`); code != 200 || !session.Watermark().Visible {
-		t.Fatalf("watermark not restored: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Visible: new(true), Text: new("Flower run"), Top: new(int32(74))}); err != nil || !session.Watermark().Visible {
+		t.Fatalf("watermark not restored: %v", err)
 	}
 	if settings := session.Watermark(); settings.Text != "Flower run" || settings.Top != 74 {
 		t.Fatalf("editor settings not applied: %+v", settings)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"top":256}`); code != 400 || session.Watermark().Top != 74 {
-		t.Fatalf("invalid offset accepted: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Top: new(int32(256))}); err == nil || session.Watermark().Top != 74 {
+		t.Fatalf("invalid offset accepted: %v", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"text":" "}`); code != 400 || session.Watermark().Text != "Flower run" {
-		t.Fatalf("empty text accepted: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Text: new(" ")}); err == nil || session.Watermark().Text != "Flower run" {
+		t.Fatalf("empty text accepted: %v", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"font":"segoe","accent":"mint"}`); code != 200 {
-		t.Fatalf("appearance update failed: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Font: new("segoe"), Accent: new("mint")}); err != nil {
+		t.Fatalf("appearance update failed: %v", err)
 	}
 	if settings := session.Watermark(); settings.Font != "segoe" || settings.Accent != "mint" || settings.Top != 74 {
 		t.Fatalf("unexpected appearance: %+v", settings)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"font":"unknown","accent":"lilac"}`); code != 400 || session.Watermark().Accent != "mint" {
-		t.Fatalf("invalid appearance accepted: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Font: new("unknown"), Accent: new("lilac")}); err == nil || session.Watermark().Accent != "mint" {
+		t.Fatalf("invalid appearance accepted: %v", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"glow":true}`); code != 200 || !session.Watermark().Glow {
-		t.Fatalf("glow not enabled: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Glow: new(true)}); err != nil || !session.Watermark().Glow {
+		t.Fatalf("glow not enabled: %v", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"glow":false}`); code != 200 || session.Watermark().Glow {
-		t.Fatalf("glow not disabled: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Glow: new(false)}); err != nil || session.Watermark().Glow {
+		t.Fatalf("glow not disabled: %v", err)
 	}
-	if code, body := request("PUT", "/api/watermark", session.URL(), `{"blocks":["clock","image","text","session"]}`); code != 200 ||
-		!strings.Contains(body, `"blocks":["clock","image","text","session"]`) {
-		t.Fatalf("block order not applied: HTTP %d %s", code, body)
+	blocks := []string{"clock", "image", "text", "session"}
+	if state, err := session.UpdateHUD(HUDChange{Blocks: &blocks}); err != nil || !slices.Equal(state.Blocks, blocks) {
+		t.Fatal("block order not applied", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"blocks":["latency"]}`); code != 400 {
-		t.Fatalf("removed latency block accepted: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Blocks: &[]string{"latency"}}); err == nil {
+		t.Fatalf("removed latency block accepted: %v", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"blocks":["clock","clock"]}`); code != 400 {
-		t.Fatalf("duplicate block accepted: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Blocks: &[]string{"clock", "clock"}}); err == nil {
+		t.Fatalf("duplicate block accepted: %v", err)
 	}
 	if err := session.PinImage("unknown"); err == nil || session.Watermark().Sticker != "" {
 		t.Fatal("invalid image accepted")
@@ -532,46 +432,39 @@ func TestWatermarkSession(t *testing.T) {
 	if err := session.PinImage("custom-2"); err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"watermarkPosition":{"custom":true,"x":100,"y":70}}`); code != 400 {
-		t.Fatalf("protected HUD position accepted: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{WatermarkPosition: &appearance.HUDPosition{Custom: true, X: 100, Y: 70}}); err == nil {
+		t.Fatalf("protected HUD position accepted: %v", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"watermarkPosition":{"custom":true,"x":1000,"y":420},"buffPosition":{"custom":true,"x":1290,"y":630}}`); code != 200 {
-		t.Fatalf("custom HUD position rejected: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{WatermarkPosition: &appearance.HUDPosition{Custom: true, X: 1000, Y: 420}, BuffPosition: &appearance.HUDPosition{Custom: true, X: 1290, Y: 630}}); err != nil {
+		t.Fatalf("custom HUD position rejected: %v", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"buffPanel":{"mode":"checklist","enabled":true}}`); code != 400 {
-		t.Fatalf("removed display mode accepted: HTTP %d", code)
-	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"buffPanel":{"enabled":true,"showStacks":true,"hideMaxStacks":true,"focus":true,"precision":true,"stinger":true,"bearMorph":true}}`); code != 200 {
-		t.Fatalf("White preset rejected: HTTP %d", code)
+
+	if _, err := session.UpdateHUD(HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true, ShowStacks: true, HideMaxStacks: true, Focus: true, Precision: true, Stinger: true, BearMorph: true}}); err != nil {
+		t.Fatalf("White preset rejected: %v", err)
 	}
 	if err := session.EditProfile("save", "Farm.bssv", ""); err != nil {
 		t.Fatalf("profile save Farm.bssv: %v", err)
 	}
-	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"visible":false,"glow":true,"bottom":true,"scale":117,"bssStyle":true}`); code != 200 {
-		t.Fatalf("save before restart: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{Visible: new(false), Glow: new(true), Bottom: new(true), Scale: new(117), BSSStyle: new(true)}); err != nil {
+		t.Fatalf("save before restart: %v", err)
 	}
-	if code, _ := request("POST", "/api/exit", session.URL(), `{}`); code != 204 {
-		t.Fatalf("exit failed: HTTP %d", code)
-	}
+	session.RequestExit()
 	select {
 	case <-session.Exit():
 	case <-time.After(time.Second):
 		t.Fatal("exit signal not delivered")
 	}
-	session.Close()
-	restarted, err := Start("", 58, nil, builtins, configDir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer restarted.Close()
+
+	restarted := New(58, nil, builtins, configDir, nil)
+
 	if state := restarted.Watermark(); !state.Visible || !state.Glow || state.Text != "Flower run" ||
 		state.Font != "segoe" || state.Accent != "mint" || state.Top != 74 || !state.Bottom || !state.BSSStyle || !state.BuffPanel.Enabled || !state.BuffPanel.ShowStacks || !state.BuffPanel.HideMaxStacks || state.BuffPanel.RedBoost || !state.BuffPanel.Focus || !state.BuffPanel.Precision || !state.BuffPanel.Stinger || !state.BuffPanel.BearMorph || state.WatermarkPosition.X != 1000 || state.BuffPosition.Y != 630 || state.Scale != 117 || state.Sticker != image ||
 		strings.Join(state.Blocks, ",") != "clock,image,text,session" {
 		t.Fatalf("wrong state after restart: %+v", state)
 	}
 	session = restarted
-	if code, _ := request("PUT", "/api/watermark", restarted.URL(), `{"buffPanel":{"enabled":true,"showStacks":false,"hideMaxStacks":false,"focus":true,"precision":true,"stinger":false,"bearMorph":false}}`); code != 200 || restarted.Watermark().BuffPanel.ShowStacks || restarted.Watermark().BuffPanel.HideMaxStacks || restarted.Watermark().BuffPanel.Stinger || restarted.Watermark().BuffPanel.BearMorph {
-		t.Fatalf("could not disable stack display: HTTP %d", code)
+	if _, err := session.UpdateHUD(HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true, ShowStacks: false, HideMaxStacks: false, Focus: true, Precision: true, Stinger: false, BearMorph: false}}); err != nil || restarted.Watermark().BuffPanel.ShowStacks || restarted.Watermark().BuffPanel.HideMaxStacks || restarted.Watermark().BuffPanel.Stinger || restarted.Watermark().BuffPanel.BearMorph {
+		t.Fatalf("could not disable stack display: %v", err)
 	}
 	if err := session.LoadProfile("Farm.bssv"); err != nil || !restarted.Watermark().BuffPanel.ShowStacks || !restarted.Watermark().BuffPanel.HideMaxStacks || !restarted.Watermark().BuffPanel.Stinger || !restarted.Watermark().BuffPanel.BearMorph {
 		t.Fatalf("profile load Farm.bssv: %v", err)

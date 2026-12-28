@@ -13,11 +13,8 @@ import (
 
 func TestBuffPanelEditorSharedSettings(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", 100, nil, nil, dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer settings.Close()
+	settings := webui.New(100, nil, nil, dir, nil)
+
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
 	s.openFeature(1, "visuals/buffs")
@@ -61,12 +58,9 @@ func TestBuffPanelEditorSharedSettings(t *testing.T) {
 	if p.ShowStacks || !p.HideMaxStacks {
 		t.Fatalf("hidden setting changed while disabled: %+v", p)
 	}
-	settings.Close()
-	reopened, err := webui.Start("", 100, nil, nil, dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reopened.Close()
+
+	reopened := webui.New(100, nil, nil, dir, nil)
+
 	if got := reopened.Watermark().BuffPanel; got != p {
 		t.Fatalf("reopened %+v want %+v", got, p)
 	}

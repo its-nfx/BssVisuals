@@ -1,57 +1,31 @@
 package webui
 
 import (
+	"bssvisuals/internal/appearance"
 	"encoding/json"
-	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
+
 	"testing"
-	"time"
 )
 
 func TestHUDScaleOpacity(t *testing.T) {
 	configDir := t.TempDir()
-	session, err := Start("", 58, nil, nil, configDir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer session.Close()
-	client := &http.Client{Timeout: time.Second}
-	request := func(method, path, body string) *http.Response {
-		t.Helper()
-		req, err := http.NewRequest(method, session.URL()+path, strings.NewReader(body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("Origin", session.URL())
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { resp.Body.Close() })
-		return resp
-	}
+	session := New(58, nil, nil, configDir, nil)
 
 	if state := session.Watermark(); state.Opacity != 100 || state.BuffScale != 100 || state.BuffOpacity != 100 {
 		t.Fatalf("default size and opacity: %+v", state)
 	}
-	response := request(http.MethodGet, "/api/hud-layout", "")
-	var layout struct {
-		BuffWidth, BuffRowHeight, BuffBaseScale int
+	if appearance.BuffPanelWidth != 172 || appearance.BuffRowHeight != 30 || appearance.BuffPanelBaseScale != 110 {
+		t.Fatal("unexpected preview geometry")
 	}
-	if response.StatusCode != http.StatusOK || json.NewDecoder(response.Body).Decode(&layout) != nil ||
-		layout.BuffWidth != 172 || layout.BuffRowHeight != 30 || layout.BuffBaseScale != 110 {
-		t.Fatalf("unexpected buff panel preview geometry: %+v", layout)
-	}
-	for _, body := range []string{`{"opacity":101}`, `{"buffOpacity":-1}`, `{"buffScale":74}`, `{"buffScale":151}`} {
-		if resp := request(http.MethodPut, "/api/watermark", body); resp.StatusCode != http.StatusBadRequest {
-			t.Fatalf("accepted invalid settings %s: %d", body, resp.StatusCode)
+	for _, change := range []HUDChange{{Opacity: new(101)}, {BuffOpacity: new(-1)}, {BuffScale: new(74)}, {BuffScale: new(151)}} {
+		if _, err := session.UpdateHUD(change); err == nil {
+			t.Fatalf("invalid settings accepted: %+v", change)
 		}
 	}
-	if resp := request(http.MethodPut, "/api/watermark", `{"opacity":0,"buffScale":137,"buffOpacity":45,"watermarkPosition":{"custom":true,"x":834,"y":150,"centerX":true}}`); resp.StatusCode != http.StatusOK {
-		t.Fatalf("valid size and opacity rejected: %d", resp.StatusCode)
+	if _, err := session.UpdateHUD(HUDChange{Opacity: new(0), BuffScale: new(137), BuffOpacity: new(45), WatermarkPosition: &appearance.HUDPosition{Custom: true, X: 834, Y: 150, CenterX: true}}); err != nil {
+		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(configDir, "Current.bssv"))
 	if err != nil {
@@ -64,12 +38,9 @@ func TestHUDScaleOpacity(t *testing.T) {
 	if persisted["opacity"] != float64(0) || persisted["buffScale"] != float64(137) || persisted["buffOpacity"] != float64(45) {
 		t.Fatalf("size and opacity not saved: %s", data)
 	}
-	session.Close()
-	session, err = Start("", 58, nil, nil, configDir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer session.Close()
+
+	session = New(58, nil, nil, configDir, nil)
+
 	if state := session.Watermark(); state.Opacity != 0 || state.BuffScale != 137 || state.BuffOpacity != 45 || !state.WatermarkPosition.CenterX {
 		t.Fatalf("size and opacity not restored: %+v", state)
 	}

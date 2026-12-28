@@ -14,11 +14,8 @@ import (
 
 func TestGeneralSettings(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", 100, nil, nil, dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer settings.Close()
+	settings := webui.New(100, nil, nil, dir, nil)
+
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
 	s.openFeature(1, "visuals/general")
@@ -84,12 +81,8 @@ func TestGeneralSettings(t *testing.T) {
 		t.Fatalf("dropdown labels = font %q hud %q accent %q", e.font.value, e.hud.value, e.accent.value)
 	}
 
-	settings.Close()
-	reopened, err := webui.Start("", 100, nil, nil, dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reopened.Close()
+	reopened := webui.New(100, nil, nil, dir, nil)
+
 	got := reopened.Watermark()
 	if got.Font != "roboto" || got.BSSStyle || got.Accent != appearance.AccentMint {
 		t.Fatalf("reopened general settings = %+v", got)

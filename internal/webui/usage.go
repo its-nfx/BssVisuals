@@ -3,9 +3,9 @@ package webui
 import (
 	"encoding/json"
 	"fmt"
-	"io"
+
 	"maps"
-	"net/http"
+
 	"os"
 	"path/filepath"
 )
@@ -65,23 +65,4 @@ func (s *Session) RecordFeatureUse(feature string) error {
 		return err
 	}
 	return writeConfigFile(filepath.Join(s.configDir, "Usage.json"), data)
-}
-
-func (s *Session) registerUsage(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/usage", func(w http.ResponseWriter, r *http.Request) {
-		var request struct {
-			Feature string `json:"feature"`
-		}
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF || !validUsageFeature(request.Feature) {
-			http.Error(w, "Invalid feature.", http.StatusBadRequest)
-			return
-		}
-		if err := s.RecordFeatureUse(request.Feature); err != nil {
-			writeConfigError(w, err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
 }

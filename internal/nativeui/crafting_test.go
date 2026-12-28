@@ -44,11 +44,8 @@ func TestCraftingRecipeIcons(t *testing.T) {
 }
 
 func TestCraftingNativeWorkflow(t *testing.T) {
-	session, err := webui.Start("", 100, nil, nil, t.TempDir(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer session.Close()
+	session := webui.New(100, nil, nil, t.TempDir(), nil)
+
 	session.SetInventoryScanner(func(context.Context) (map[string]int64, error) {
 		return map[string]int64{"coconut": 210}, errors.New("partial")
 	})

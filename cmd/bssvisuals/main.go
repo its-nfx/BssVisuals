@@ -72,12 +72,7 @@ func run() {
 	} else {
 		defer stopTray()
 	}
-	settings, err := webui.Start("", int32(*hudTop), hudUpdates, hud.Stickers(), configDir, winapi.OpenFolder)
-	if err != nil {
-		fmt.Printf("  [webui] settings unavailable: %v\n", err)
-		return
-	}
-	defer settings.Close()
+	settings := webui.New(int32(*hudTop), hudUpdates, hud.Stickers(), configDir, winapi.OpenFolder)
 	settings.SetSessionStarted(0)
 	controller := newSyncController(roblox.Find, robloxWindowExists, func(ctx context.Context, target uintptr, ready func()) {
 		runGameOverlays(ctx, target, settings, hudUpdates, int32(*hudTop), ready)
@@ -89,7 +84,6 @@ func run() {
 		}
 	})
 	defer controller.Close()
-	settings.SetRobloxSync(controller.State, controller.SetEnabled)
 	settings.SetInventoryScanner(func(ctx context.Context) (map[string]int64, error) {
 		target, gameCtx := controller.ActiveTarget()
 		if target == 0 {
@@ -106,7 +100,6 @@ func run() {
 		OpenDiscord:    func() bool { return winapi.OpenBrowser("https://discord.gg/6cjdnH5Usc") },
 		ReadRobloxSync: controller.State, SetRobloxSync: controller.SetEnabled, Exit: settings.RequestExit,
 	}, settings)
-	settings.SetNativeOpener(nativeWindow.Open)
 	nativeWindow.Open()
 	select {
 	case <-trayExit:

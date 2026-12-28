@@ -11,11 +11,7 @@ import (
 
 func TestProfilesInfoExportImport(t *testing.T) {
 	dir := t.TempDir()
-	session, err := Start("", 100, nil, nil, dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer session.Close()
+	session := New(100, nil, nil, dir, nil)
 
 	info := func() []ProfileInfo {
 		t.Helper()

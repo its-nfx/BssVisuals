@@ -233,11 +233,8 @@ func TestHUDTransitionMotion(t *testing.T) {
 
 func TestHUDEditorSelector(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", 100, nil, nil, dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer settings.Close()
+	settings := webui.New(100, nil, nil, dir, nil)
+
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
 	s.openFeature(1, "visuals/hud")
@@ -331,11 +328,8 @@ func TestHUDEditorSelector(t *testing.T) {
 
 func TestHUDEditorSharedSettings(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", 100, nil, nil, dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer settings.Close()
+	settings := webui.New(100, nil, nil, dir, nil)
+
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
 	if _, err := settings.UpdateHUD(webui.HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true}}); err != nil {
@@ -417,12 +411,9 @@ func TestHUDEditorSharedSettings(t *testing.T) {
 		t.Fatalf("slider opacity = %d, want 40", got)
 	}
 	expected := settings.Watermark()
-	settings.Close()
-	reopened, err := webui.Start("", 100, nil, nil, dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reopened.Close()
+
+	reopened := webui.New(100, nil, nil, dir, nil)
+
 	if got := reopened.Watermark(); got.Scale != expected.Scale || got.BuffOpacity != expected.BuffOpacity ||
 		got.WatermarkPosition != expected.WatermarkPosition ||
 		got.BuffPosition != expected.BuffPosition {
@@ -452,11 +443,8 @@ func TestHUDEditorLayout(t *testing.T) {
 
 func TestHUDOverlayDrag(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", 100, nil, nil, dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer settings.Close()
+	settings := webui.New(100, nil, nil, dir, nil)
+
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
 	s.openFeature(1, "visuals/hud")
@@ -506,11 +494,8 @@ func TestHUDOverlayDrag(t *testing.T) {
 
 func TestHUDSliderPointer(t *testing.T) {
 	dir := t.TempDir()
-	settings, err := webui.Start("", 100, nil, nil, dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer settings.Close()
+	settings := webui.New(100, nil, nil, dir, nil)
+
 	s := newShell(nil)
 	s.watermarkUI.connection = settings
 	s.openFeature(1, "visuals/hud")

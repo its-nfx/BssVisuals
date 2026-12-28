@@ -1,12 +1,7 @@
 package webui
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
-	"io"
-	"net"
-	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -27,8 +22,6 @@ func (s *Session) notifyHUD() {
 type Session struct {
 	defaults         savedConfig
 	updates          chan<- struct{}
-	url              string
-	server           *http.Server
 	mu               sync.Mutex
 	watermark        appearance.Watermark
 	exit             chan struct{}
@@ -42,33 +35,24 @@ type Session struct {
 	openFolder       func(string) bool
 	inventoryScanner InventoryScanner
 	inventoryScanMu  sync.Mutex
-	nativeOpener     func()
-	readRobloxSync   func() appearance.RobloxSyncState
-	setRobloxSync    func(bool) error
 	usageMu          sync.Mutex
 	usage            map[string]uint64
 }
 
-// Start запускает API настроек на локальном порту до завершения приложения.
-func Start(sticker string, top int32, updates chan<- struct{}, builtins map[string]string, configDir string, openFolder func(string) bool) (*Session, error) {
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		return nil, err
-	}
-	host := listener.Addr().String()
+// New загружает локальные настройки и библиотеку без сетевого сервера.
+func New(top int32, updates chan<- struct{}, builtins map[string]string, configDir string, openFolder func(string) bool) *Session {
 	s := &Session{
-		url: "http://" + host, exit: make(chan struct{}),
+		exit:      make(chan struct{}),
 		configDir: configDir,
 		watermark: appearance.Watermark{
 			Visible: true, Text: appearance.WatermarkText, Top: top, Scale: 100,
 			BuffPanel: appearance.BuffPanelSettings{Precision: true},
 			Opacity:   100, BuffScale: 100, BuffOpacity: 100,
 			Font: appearance.FontInter, Accent: appearance.AccentHoney,
-			Blocks: appearance.DefaultBlocks(), Sticker: sticker, Started: time.Now().UnixMilli(),
+			Blocks: appearance.DefaultBlocks(), Started: time.Now().UnixMilli(),
 		},
 	}
 
-	mux := http.NewServeMux()
 	// Снимаем заводские настройки до загрузки Current.bssv и библиотеки.
 	defaults := s.snapshotConfig()
 	defaults.Blocks = appearance.DefaultBlocks()
@@ -80,77 +64,7 @@ func Start(sticker string, top int32, updates chan<- struct{}, builtins map[stri
 	s.updates = updates
 	s.openFolder = openFolder
 	s.loadUsage()
-	s.registerUsage(mux)
-	s.registerRobloxSync(mux)
-	mux.HandleFunc("GET /api/hud-layout", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
-			"width": appearance.HUDWidth, "height": appearance.HUDHeight,
-			"buffWidth": appearance.BuffPanelWidth, "buffRowHeight": appearance.BuffRowHeight,
-			"buffBaseScale": appearance.BuffPanelBaseScale,
-			"zones":         appearance.HUDZones,
-		})
-	})
-	mux.HandleFunc("GET /api/watermark", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(s.Watermark())
-	})
-	mux.HandleFunc("PUT /api/watermark", func(w http.ResponseWriter, r *http.Request) {
-		var change HUDChange
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&change) != nil || decoder.Decode(new(any)) != io.EOF {
-			http.Error(w, "Invalid watermark setting", http.StatusBadRequest)
-			return
-		}
-		state, err := s.UpdateHUD(change)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(state)
-	})
-	mux.HandleFunc("POST /api/native/open", func(w http.ResponseWriter, r *http.Request) {
-		s.mu.Lock()
-		open := s.nativeOpener
-		s.mu.Unlock()
-		if open == nil {
-			http.Error(w, "Native UI is unavailable.", http.StatusServiceUnavailable)
-			return
-		}
-		open()
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("POST /api/exit", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
-		s.RequestExit()
-	})
-
-	s.server = &http.Server{
-		ReadHeaderTimeout: 3 * time.Second,
-		ReadTimeout:       5 * time.Second,
-		WriteTimeout:      5 * time.Second,
-		IdleTimeout:       30 * time.Second,
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Cache-Control", "no-store")
-			w.Header().Set("X-Content-Type-Options", "nosniff")
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
-			if r.Host != host {
-				http.Error(w, "Invalid settings address", http.StatusForbidden)
-				return
-			}
-			if r.Method != http.MethodGet && r.Method != http.MethodHead {
-				if r.Header.Get("Origin") != s.url || !strings.EqualFold(r.Header.Get("Content-Type"), "application/json") {
-					http.Error(w, "Request must come from the settings page", http.StatusForbidden)
-					return
-				}
-			}
-			mux.ServeHTTP(w, r)
-		}),
-	}
-	go s.server.Serve(listener)
-	return s, nil
+	return s
 }
 
 func validWatermarkText(text string) bool {
@@ -183,19 +97,6 @@ func validBlocks(blocks []string) bool {
 	return true
 }
 
-func writeConfigError(w http.ResponseWriter, err error) {
-	fmt.Printf("  [webui] could not save configuration: %v\n", err)
-	http.Error(w, "Could not save settings.", http.StatusInternalServerError)
-}
-
-func (s *Session) URL() string { return s.url }
-
-func (s *Session) SetNativeOpener(open func()) {
-	s.mu.Lock()
-	s.nativeOpener = open
-	s.mu.Unlock()
-}
-
 func (s *Session) Watermark() appearance.Watermark {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -212,31 +113,24 @@ func (s *Session) RequestExit() { s.once.Do(func() { close(s.exit) }) }
 
 func (s *Session) Exit() <-chan struct{} { return s.exit }
 
-func (s *Session) Close() {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	if s.server.Shutdown(ctx) != nil {
-		s.server.Close()
-	}
-}
-
+// HUDChange меняет только переданные поля. Видимость относится к текущему сеансу.
 type HUDChange struct {
-	BuffPanel         *appearance.BuffPanelSettings `json:"buffPanel"`
-	WatermarkPosition *appearance.HUDPosition       `json:"watermarkPosition"`
-	BuffPosition      *appearance.HUDPosition       `json:"buffPosition"`
-	Visible           *bool                         `json:"visible"`
-	Text              *string                       `json:"text"`
-	Top               *int32                        `json:"top"`
-	Bottom            *bool                         `json:"bottom"`
-	Scale             *int                          `json:"scale"`
-	Opacity           *int                          `json:"opacity"`
-	BuffScale         *int                          `json:"buffScale"`
-	BuffOpacity       *int                          `json:"buffOpacity"`
-	Font              *string                       `json:"font"`
-	BSSStyle          *bool                         `json:"bssStyle"`
-	Accent            *string                       `json:"accent"`
-	Glow              *bool                         `json:"glow"`
-	Blocks            *[]string                     `json:"blocks"`
+	BuffPanel         *appearance.BuffPanelSettings
+	WatermarkPosition *appearance.HUDPosition
+	BuffPosition      *appearance.HUDPosition
+	Visible           *bool
+	Text              *string
+	Top               *int32
+	Bottom            *bool
+	Scale             *int
+	Opacity           *int
+	BuffScale         *int
+	BuffOpacity       *int
+	Font              *string
+	BSSStyle          *bool
+	Accent            *string
+	Glow              *bool
+	Blocks            *[]string
 }
 
 func (s *Session) UpdateHUD(change HUDChange) (appearance.Watermark, error) {
