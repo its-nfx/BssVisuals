@@ -8,11 +8,12 @@ import (
 	"time"
 	"unsafe"
 
+	"bssvisuals/internal/appearance"
 	"bssvisuals/internal/roblox"
 	"bssvisuals/internal/winapi"
 )
 
-const glowSpread = 11
+const glowSpread = appearance.GlowSpread
 
 type glowWindow struct {
 	hwnd  uintptr

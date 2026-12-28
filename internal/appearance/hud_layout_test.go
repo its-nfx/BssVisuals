@@ -10,7 +10,7 @@ func TestHUDPlacementAvoidsProtectedAreas(t *testing.T) {
 		wantX, wantY int32
 	}{
 		{"safe preset", HUDPosition{}, 172, 90, 959, 539, 959, 539},
-		{"top intersects buff row", HUDPosition{}, 200, 38, 850, 90, 850, 97},
+		{"top intersects buff row", HUDPosition{}, 200, 38, 850, 90, 850, 110},
 		{"bottom intersects hotbar", HUDPosition{}, 200, 38, 850, 900, 850, 892},
 		{"custom extends above screen", HUDPosition{Custom: true, X: 1800, Y: 200}, 200, 38, 0, 0, 1720, 200},
 	} {
@@ -50,6 +50,19 @@ func TestHUDPositionRetainsHorizontalCenter(t *testing.T) {
 			if !ok || x != (width-panelWidth)/2 {
 				t.Errorf("client=%d panel=%d: x=%d fit=%t", width, panelWidth, x, ok)
 			}
+		}
+	}
+}
+
+func TestBuffGlowClearance(t *testing.T) {
+	p := HUDPosition{Custom: true, X: 850, Y: 100, CenterX: true}
+	if p.Valid() || !p.MigrateBuffClearance().Valid() || p.MigrateBuffClearance().Y != 110 {
+		t.Fatal("legacy watermark position not migrated")
+	}
+	for _, h := range []int32{720, 1009, 1080, 1440} {
+		_, y, ok := HUDPlacement(p, 1920, h, 200, 38, 0, 0)
+		if !ok || y-GlowSpread < max(97, 97*h/HUDHeight) {
+			t.Errorf("height %d: glow starts at %d", h, y-GlowSpread)
 		}
 	}
 }

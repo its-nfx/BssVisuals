@@ -213,6 +213,8 @@ func decodeConfig(data []byte) (savedConfig, error) {
 	}
 	config.BuffPanel.Mode = "dynamic"
 	config.BoostMode, config.Precision = false, false
+	config.WatermarkPosition = config.WatermarkPosition.MigrateBuffClearance()
+	config.BuffPosition = config.BuffPosition.MigrateBuffClearance()
 	if config.Version != 1 || config.Blocks == nil ||
 		!validBlocks(config.Blocks) || !validWatermarkText(config.Text) ||
 		!config.WatermarkPosition.Valid() || !config.BuffPosition.Valid() || !appearance.ValidWatermarkScale(config.Scale) ||

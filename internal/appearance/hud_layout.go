@@ -1,8 +1,12 @@
 package appearance
 
 const (
-	HUDWidth           = 1920
-	HUDHeight          = 1080
+	HUDWidth      = 1920
+	HUDHeight     = 1080
+	GlowSpread    = 11
+	buffRowBottom = 97
+	// Два дополнительных пикселя оставляем для округления и края иконок.
+	buffClearance      = buffRowBottom + GlowSpread + 2
 	BuffPanelWidth     = 172 // Исходная геометрия панели до применения базового масштаба.
 	BuffRowHeight      = 30
 	BuffPanelBaseScale = 110
@@ -26,10 +30,18 @@ type HUDZone struct {
 var HUDZones = [...]HUDZone{
 	{0, 0, 168, 57},
 	{659, 21, 1254, 57},
-	{0, 57, HUDWidth, 97},
-	{0, 97, 333, 169},
+	{0, 57, HUDWidth, buffClearance},
+	{0, buffClearance, 333, 169},
 	{0, 169, 323, 973},
 	{692, 930, 1352, HUDHeight},
+}
+
+// MigrateBuffClearance сдвигает только ранее допустимые позиции старых профилей.
+func (p HUDPosition) MigrateBuffClearance() HUDPosition {
+	if p.Custom && p.X >= 333 && p.Y >= buffRowBottom && p.Y < buffClearance {
+		p.Y = buffClearance
+	}
+	return p
 }
 
 func (p HUDPosition) Valid() bool {
@@ -64,6 +76,10 @@ func HUDPlacement(p HUDPosition, width, height, w, h, defaultX, defaultY int32) 
 	xs, ys := []int32{x}, []int32{y}
 	for i, z := range HUDZones {
 		z = HUDZone{z.Left * width / HUDWidth, z.Top * height / HUDHeight, z.Right * width / HUDWidth, z.Bottom * height / HUDHeight}
+		// Свечение и игровые значки остаются в физических пикселях в низком окне.
+		if HUDZones[i].Bottom == buffClearance {
+			z.Bottom = max(z.Bottom, buffClearance)
+		}
 		zones[i] = z
 		xs, ys = append(xs, z.Left-w, z.Right), append(ys, z.Top-h, z.Bottom)
 	}

@@ -19,6 +19,9 @@ import (
 
 func TestHUDGeometry(t *testing.T) {
 	size := hudOverlaySize{W: 172, H: 38}
+	if hudAllowedPosition(900, 109, size) || !hudAllowedPosition(900, 110, size) {
+		t.Fatal("buff row must reserve room for glow")
+	}
 	if hudAllowedPosition(100, 300, size) {
 		t.Fatal("inventory zone should reject overlay")
 	}
@@ -51,7 +54,7 @@ func TestHUDGeometry(t *testing.T) {
 	}
 
 	state := appearance.Watermark{Top: appearance.DefaultWatermarkTop}
-	if got := resolvedHUDPosition(hudOverlayWatermark, state, size); got != (hudPoint{X: 874, Y: 100}) {
+	if got := resolvedHUDPosition(hudOverlayWatermark, state, size); got != (hudPoint{X: 874, Y: 110}) {
 		t.Fatalf("default watermark position = %+v", got)
 	}
 	if got := resolvedHUDPosition(hudOverlayBuff, state, size); got != (hudPoint{X: 960, Y: 540}) {
