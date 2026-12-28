@@ -15,18 +15,9 @@ import (
 
 type WatermarkConnection struct {
 	*webui.Session
-	Read        func() appearance.Watermark
-	ReadLibrary func() webui.LibrarySnapshot
-	URL         string
-}
+	Read func() appearance.Watermark
 
-type watermarkLibraryImage struct {
-	ID, Name, Src string
-}
-
-type watermarkLibrary struct {
-	Images []watermarkLibraryImage
-	Pinned string
+	URL string
 }
 
 var nativeSettingsClient = &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{},

@@ -1,6 +1,7 @@
 package nativeui
 
 import (
+	"bssvisuals/internal/webui"
 	"bytes"
 	"encoding/base64"
 	"fmt"
@@ -11,7 +12,6 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -43,7 +43,7 @@ type watermarkBlock struct {
 }
 
 type libraryControl struct {
-	item        watermarkLibraryImage
+	item        webui.LibraryImage
 	image       widget.Image
 	use, remove widget.Clickable
 }
@@ -69,7 +69,6 @@ type watermarkEditor struct {
 	text                                                           widget.Editor
 	textDirty                                                      bool
 	textDue                                                        time.Time
-	libraryRefresh                                                 time.Time
 	dragTarget                                                     int
 	dragKind                                                       string
 	dragOrigin, dragPointer, dragY                                 float32
@@ -224,20 +223,15 @@ func (e *watermarkEditor) saveText() {
 	}
 }
 
-func (e *watermarkEditor) loadLibrary(method, path string, change any) {
-	var result watermarkLibrary
-	if method == http.MethodGet && e.connection.ReadLibrary != nil {
-		snapshot := e.connection.ReadLibrary()
-		result.Pinned = snapshot.Pinned
-		for _, item := range snapshot.Images {
-			result.Images = append(result.Images, watermarkLibraryImage{ID: item.ID, Name: item.Name, Src: item.Src})
-		}
-	} else {
-		if err := e.connection.request(method, path, change, &result); err != nil {
-			e.status = err.Error()
-			return
-		}
+func (e *watermarkEditor) loadLibrary(err error) {
+	if err != nil {
+		e.status = err.Error()
+		return
 	}
+	if e.connection.Session == nil {
+		return
+	}
+	result := e.connection.LibrarySnapshot()
 	old := e.images
 	e.images = make([]*libraryControl, 0, len(result.Images))
 	for _, item := range result.Images {
@@ -298,7 +292,7 @@ func (e *watermarkEditor) pollImageImport() {
 		if result.message != "" {
 			e.status = result.message
 		} else if result.src != "" {
-			e.loadLibrary(http.MethodPut, "/api/library", map[string]any{"name": result.name, "src": result.src})
+			e.loadLibrary(e.connection.UploadImage(result.name, result.src))
 		}
 	default:
 	}
@@ -309,8 +303,8 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 	e.sync()
 	if !e.active {
 		e.active = true
-		if e.libraryOpen && e.connection.URL != "" {
-			e.loadLibrary(http.MethodGet, "/api/library", nil)
+		if e.libraryOpen && e.connection.Session != nil {
+			e.loadLibrary(nil)
 		}
 	}
 	for {
@@ -363,7 +357,7 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 			e.selected = b.kind
 			if b.kind == "image" && !e.libraryOpen {
 				e.libraryOpen = true
-				e.loadLibrary(http.MethodGet, "/api/library", nil)
+				e.loadLibrary(nil)
 			}
 		}
 		if b.add.Clicked(gtx) && editable && !slices.Contains(e.state.Blocks, b.kind) {
@@ -426,11 +420,11 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 	if e.library.Clicked(gtx) {
 		e.libraryOpen = !e.libraryOpen
 		if e.libraryOpen {
-			e.loadLibrary(http.MethodGet, "/api/library", nil)
+			e.loadLibrary(nil)
 		}
 	}
 	if e.refresh.Clicked(gtx) {
-		e.loadLibrary(http.MethodGet, "/api/library", nil)
+		e.loadLibrary(nil)
 	}
 	if e.upload.Clicked(gtx) {
 		e.importImage()
@@ -438,20 +432,12 @@ func (s *shell) updateWatermark(gtx layout.Context) {
 	for i := range e.images {
 		item := e.images[i]
 		if item.use.Clicked(gtx) && editable {
-			e.loadLibrary(http.MethodPut, "/api/library", map[string]any{"id": item.item.ID, "pin": true})
+			e.loadLibrary(e.connection.PinImage(item.item.ID))
 			break
 		}
 		if item.remove.Clicked(gtx) {
-			e.loadLibrary(http.MethodDelete, "/api/library?id="+url.QueryEscape(item.item.ID), nil)
+			e.loadLibrary(e.connection.DeleteImage(item.item.ID))
 			break
-		}
-	}
-	if e.libraryOpen && e.connection.URL != "" && !gtx.Now.IsZero() && !gtx.Now.Before(e.libraryRefresh) {
-		// При возврате из WebUI библиотека подтягивает изменения. Объекты кнопок
-		// сохраняются для тех же изображений, в том числе во время клика.
-		e.libraryRefresh = gtx.Now.Add(3 * time.Second)
-		if e.status == "" {
-			e.loadLibrary(http.MethodGet, "/api/library", nil)
 		}
 	}
 	if !gtx.Now.IsZero() {

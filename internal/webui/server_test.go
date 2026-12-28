@@ -142,8 +142,12 @@ func TestSharedLibraryMigration(t *testing.T) {
 			t.Fatalf("%s %s: %d %s", method, path, resp.StatusCode, b)
 		}
 	}
-	request("PUT", "/api/library", `{"name":"Pixel.png","src":"`+pixel+`"}`, 200)
-	request("PUT", "/api/library", `{"id":"custom-1","pin":true}`, 200)
+	if err := session.UploadImage("Pixel.png", pixel); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.PinImage("custom-1"); err != nil {
+		t.Fatal(err)
+	}
 	if name := session.ProfileName(); name != currentConfigName {
 		t.Fatalf("changed image profile name = %s", name)
 	}
@@ -206,7 +210,9 @@ func TestSharedLibraryMigration(t *testing.T) {
 	}
 	current := checkConfig(currentPath)
 	checkConfig(filepath.Join(dir, "Profiles", "Farm.bssv"))
-	request("PUT", "/api/library", `{"name":"Other.png","src":"`+pixel+`"}`, 200)
+	if err := session.UploadImage("Other.png", pixel); err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.Equal(current, checkConfig(currentPath)) {
 		t.Fatal("unselected upload rewrote the current config")
 	}
@@ -233,7 +239,9 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if snapshot := session.LibrarySnapshot(); len(snapshot.Images) != 3 || snapshot.Sticker != photon {
 		t.Fatalf("profile load changed shared library: %+v", snapshot)
 	}
-	request("DELETE", "/api/library?id=custom-1", "", 200)
+	if err := session.DeleteImage("custom-1"); err != nil {
+		t.Fatal(err)
+	}
 	if err := session.LoadProfile("Red.bssv"); err != nil {
 		t.Fatal(err)
 	}
@@ -498,33 +506,31 @@ func TestWatermarkSession(t *testing.T) {
 	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"blocks":["clock","clock"]}`); code != 400 {
 		t.Fatalf("duplicate block accepted: HTTP %d", code)
 	}
-	if code, _ := request("PUT", "/api/library", session.URL(), `{"id":"Bee","enabled":false}`); code != 400 || session.Watermark().Sticker != "" {
-		t.Fatalf("random selection setting accepted: HTTP %d", code)
+	if err := session.PinImage("unknown"); err == nil || session.Watermark().Sticker != "" {
+		t.Fatal("invalid image accepted")
 	}
-	if code, _ := request("PUT", "/api/library", session.URL(), `{"id":"Bee","pin":true}`); code != 200 ||
-		session.Watermark().Sticker != "data:image/webp;base64,AA==" {
-		t.Fatalf("pinned image was not selected: HTTP %d", code)
+	if err := session.PinImage("Bee"); err != nil || session.Watermark().Sticker != "data:image/webp;base64,AA==" {
+		t.Fatal("pin failed", err)
 	}
-	if code, body := request("PUT", "/api/library", session.URL(), `{"name":"Pixel.png","src":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII="}`); code != 200 ||
-		!strings.Contains(body, "Pixel.png") {
-		t.Fatalf("custom image was not added: HTTP %d %s", code, body)
+	const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII="
+	if err := session.UploadImage("Pixel.png", pixel); err != nil {
+		t.Fatal(err)
 	}
-	if code, _ := request("PUT", "/api/library", session.URL(), `{"id":"custom-1","pin":true}`); code != 200 {
-		t.Fatalf("custom image not selected: HTTP %d", code)
+	if err := session.PinImage("custom-1"); err != nil {
+		t.Fatal(err)
 	}
-	if code, body := request("DELETE", "/api/library?id=custom-1", session.URL(), ""); code != 200 ||
-		strings.Contains(body, "Pixel.png") || strings.Contains(session.Watermark().Sticker, "image/png") {
-		t.Fatalf("selected image not removed: HTTP %d %s", code, body)
+	if err := session.DeleteImage("custom-1"); err != nil || len(session.LibrarySnapshot().Images) != 2 || strings.Contains(session.Watermark().Sticker, "image/png") {
+		t.Fatal("delete failed", err)
 	}
 	if _, err := os.Stat(filepath.Join(configDir, "library", "custom-1.bin")); !os.IsNotExist(err) {
 		t.Fatalf("removed image copy still present: %v", err)
 	}
 	const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII="
-	if code, _ := request("PUT", "/api/library", session.URL(), `{"name":"Kept.png","src":"`+image+`"}`); code != 200 {
-		t.Fatalf("upload for restart test: HTTP %d", code)
+	if err := session.UploadImage("Kept.png", image); err != nil {
+		t.Fatal(err)
 	}
-	if code, _ := request("PUT", "/api/library", session.URL(), `{"id":"custom-2","pin":true}`); code != 200 {
-		t.Fatalf("pin for restart test: HTTP %d", code)
+	if err := session.PinImage("custom-2"); err != nil {
+		t.Fatal(err)
 	}
 	if code, _ := request("PUT", "/api/watermark", session.URL(), `{"watermarkPosition":{"custom":true,"x":100,"y":70}}`); code != 400 {
 		t.Fatalf("protected HUD position accepted: HTTP %d", code)

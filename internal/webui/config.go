@@ -144,7 +144,7 @@ func (s *Session) loadLibraryIndex(legacy savedConfig) error {
 		return errors.New("invalid image library index")
 	}
 
-	builtins := make(map[string]libraryImage, len(s.images))
+	builtins := make(map[string]LibraryImage, len(s.images))
 	for _, item := range s.images {
 		builtins[item.ID] = item
 	}
@@ -170,7 +170,7 @@ func (s *Session) loadLibraryIndex(legacy savedConfig) error {
 			continue
 		}
 		src := "data:" + http.DetectContentType(image) + ";base64," + base64.StdEncoding.EncodeToString(image)
-		s.images = append(s.images, libraryImage{ID: item.ID, Name: item.Name, Src: src})
+		s.images = append(s.images, LibraryImage{ID: item.ID, Name: item.Name, Src: src})
 	}
 	if migrate {
 		return s.saveLibraryIndex()

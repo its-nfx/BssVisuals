@@ -32,7 +32,7 @@ type Session struct {
 	watermark        appearance.Watermark
 	exit             chan struct{}
 	once             sync.Once
-	images           []libraryImage
+	images           []LibraryImage
 	pinnedImage      string
 	activeProfile    string
 	defaultSticker   string
@@ -74,7 +74,7 @@ func Start(sticker string, top int32, updates chan<- struct{}, builtins map[stri
 	if builtins["Photon Bee"] != "" {
 		defaults.Pinned = "Photon Bee"
 	}
-	s.registerLibrary(mux, builtins, updates)
+	s.initLibrary(builtins)
 	s.defaults = defaults
 	s.updates = updates
 	s.openFolder = openFolder
