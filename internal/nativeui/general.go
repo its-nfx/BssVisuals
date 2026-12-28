@@ -386,10 +386,3 @@ func (s *shell) generalDropdownOption(gtx layout.Context, dropdown *generalDropd
 		})
 	})
 }
-
-func boolValue(value bool) int {
-	if value {
-		return 1
-	}
-	return 0
-}

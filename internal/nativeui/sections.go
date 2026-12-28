@@ -38,18 +38,13 @@ type sectionLink struct {
 func newSections() [5][]sectionLink {
 	return [5][]sectionLink{
 		1: {
-			{id: "visuals/watermark", title: "Watermark", icon: newIcon(icons.ImagePhoto),
-				cards: []sectionCard{{"Content", []string{"Image", "Text", "Clock", "Session timer"}}, {"Appearance", []string{"Watermark visibility", "Image library"}}}},
-			{id: "visuals/buffs", title: "Buff Panel", icon: newIcon(icons.ActionTrackChanges),
-				cards: []sectionCard{{"Tracked buffs", []string{"Red Boost", "Focus", "Precision", "Stinger", "Bear Morph"}}, {"Display", []string{"Preset", "Show stacks", "Hide stacks at x10"}}}},
-			{id: "visuals/hud", title: "HUD Editor", icon: newIcon(icons.ActionSettingsOverscan),
-				cards: []sectionCard{{"Watermark", []string{"Position X / Y", "Size", "Opacity"}}, {"Buff Panel", []string{"Position X / Y", "Size", "Opacity"}}}},
-			{id: "visuals/general", title: "Misc", icon: newIcon(icons.ActionSettings),
-				cards: []sectionCard{{"Appearance", []string{"Font", "HUD style"}}, {"Display", []string{"Accent color"}}}},
+			{id: "visuals/watermark", title: "Watermark", icon: newIcon(icons.ImagePhoto)},
+			{id: "visuals/buffs", title: "Buff Panel", icon: newIcon(icons.ActionTrackChanges)},
+			{id: "visuals/hud", title: "HUD Editor", icon: newIcon(icons.ActionSettingsOverscan)},
+			{id: "visuals/general", title: "Misc", icon: newIcon(icons.ActionSettings)},
 		},
 		2: {
-			{id: "tools/crafting", title: "Crafting Calculator", icon: newIcon(icons.ActionBuild),
-				cards: []sectionCard{{"Recipe", []string{"Select item", "Amount", "Required materials"}}, {"Saved inventory", []string{"Inventory scan", "Saved materials"}}}},
+			{id: "tools/crafting", title: "Crafting Calculator", icon: newIcon(icons.ActionBuild)},
 			{title: "SSA Roller", icon: newIcon(icons.ActionStars),
 				cards: []sectionCard{{"Target amulet", []string{"Hive preset", "Required stats"}}, {"Roll status", []string{"Current amulet", "Roll count"}}}},
 			{title: "Stump Snail", icon: newIcon(icons.ActionExplore),
@@ -58,7 +53,7 @@ func newSections() [5][]sectionLink {
 				cards: []sectionCard{{"Session", []string{"Honey gained", "Peak honey / second", "Elapsed"}}, {"Buff history", []string{"Scorching Star", "Red Boost", "Focus", "Precision"}}}},
 		},
 		3: {
-			{id: "config", title: "Configs", icon: newIcon(icons.FileFolder), cards: []sectionCard{{"Profiles", []string{"New profile", "Import", "Export"}}, {"Actions", []string{"Load", "Save", "Rename", "Delete"}}}},
+			{id: "config", title: "Configs", icon: newIcon(icons.FileFolder)},
 		},
 	}
 }

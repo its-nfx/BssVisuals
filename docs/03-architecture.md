@@ -26,8 +26,6 @@ WebUI API → crafting.Calculate / активная игровая сессия 
 | Пакет | Ответственность |
 |---|---|
 | `cmd/bssvisuals` | Точка входа, флаги, запуск UI/оверлеев, watchdog и выход |
-| `internal/splash` | Старый ASCII-баннер (в обычном запуске больше не используется) |
-| `internal/console` | Старые функции настройки консоли (в обычном запуске больше не используются) |
 | `internal/roblox` | Поиск окна Roblox, фокус/restore, клиентский прямоугольник, PID |
 | `internal/webui` | Локальный HTTP UI/API, состояние, конфиги, профили и библиотека изображений |
 | `internal/nativeui` | Основное окно Gio и Debug Panel в том же процессе, отдельные циклы событий, верхняя навигация, Overview, редакторы Watermark, Buff Panel, HUD Editor и предварительные экраны |
@@ -98,7 +96,7 @@ Properties, переключатели и нативный предпросмо�
 | `internal/appearance` | Настройки ватермарки/Buff Panel, размеры, темы, шрифты, координаты и защищённые зоны |
 | `internal/hud` | WebView2 Watermark и Buff Panel: ассеты, HTML, снимки кадров, позиция, фокус, click-through |
 | `internal/indicator` | Нативная жёлтая точка: layered-окно, DIB, позиция, фокус |
-| `internal/overlay` | Pixel detection для баффов, передача строк HUD и резервное GDI-окно Buff Panel; также содержит старый ready-тост |
+| `internal/overlay` | Pixel detection для баффов, передача строк HUD и резервное GDI-окно Buff Panel |
 | `internal/winapi` | Все WinAPI-биндинги, константы, структуры, DPI awareness |
 
 ## Последовательность запуска
@@ -264,22 +262,6 @@ Mother Bear и Science Bear используют отдельные цветов
 Точка не имеет дочерних окон, поэтому click-through достаточно на host.
 `WS_EX_NOACTIVATE` и `SW_SHOWNOACTIVATE` не дают ей забрать фокус.
 
-## Старый ready-тост (`internal/overlay/overlay.go`)
-
-`overlay.Show` — старый центрированный текст `BSS Visuals • Ready`:
-
-- создаёт layered-окно с per-pixel alpha;
-- рисует текст в маску через GDI, композитит жёлтый цвет + тень;
-- следует за окном, пока оно живо;
-- держит `duration`, затем плавно гасит за 500 мс;
-- скрывается/останавливается, если окно свернуто/закрыто;
-- **не** проверяет foreground: если бы тост использовался, он мог бы остаться
-  поверх другого приложения на время показа.
-
-Сейчас `main` его не вызывает. `--demo` показывает точку, а не тост. Пакет
-`internal/overlay` также содержит действующий детектор баффов и окно Buff Panel;
-не путай эти части и не удаляй пакет как legacy.
-
 ## Фокус и видимость
 
 HUD, точка и Buff Panel отображаются только при активном окне Roblox:
@@ -380,9 +362,6 @@ Buff:   x = client.X + buffPosition.X * client.W / 1920
 
 ```text
 cmd/bssvisuals/main.go                 вход, флаги, запуск
-internal/console/console_windows.go    UTF-8, VT, title, IsTTY
-internal/splash/splash.go              баннер/шаги/Ready
-internal/splash/banner.txt             ASCII BSS
 internal/roblox/roblox.go              Find/Focus/ClientRect/PID
 internal/webui/server.go               локальная страница, API и состояние
 internal/webui/crafting.go             каталог, иконки и API расчёта крафта
@@ -403,7 +382,7 @@ internal/hud/stickers/*.webp           3 стикера (embed)
 internal/indicator/indicator.go        точка, layered-окно, drawDot
 internal/overlay/precision_windows.go  захват экрана, детектор и окно Buff Panel
 internal/overlay/boost_detection.go   распознавание Red Boost и Focus
-internal/overlay/overlay.go            старый ready-тост, не вызывается
+internal/overlay/overlay.go            класс окна, обработка сообщений и DIB-поверхность резервной Buff Panel
 internal/winapi/winapi.go              WinAPI bindings/constants/structs
 AGENTS.md                              правила агента
 docs/*.md                              документация

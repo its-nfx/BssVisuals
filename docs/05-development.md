@@ -4,9 +4,6 @@
 
 ```text
 cmd/bssvisuals/main.go                 вход, флаги, запуск
-internal/console/console_windows.go    UTF-8, VT, title, IsTTY
-internal/splash/splash.go              баннер/шаги/Ready
-internal/splash/banner.txt             ASCII BSS
 internal/roblox/roblox.go              Find/Focus/ClientRect/PID
 internal/webui/server.go               локальная страница, API и состояние
 internal/webui/config.go               Current.bssv, профили и библиотека
@@ -24,7 +21,7 @@ internal/hud/stickers/*.webp           3 стикера (embed)
 internal/indicator/indicator.go        точка, layered-окно, drawDot
 internal/overlay/precision_windows.go  захват экрана, детектор и окно Buff Panel
 internal/overlay/boost_detection.go   распознавание Red Boost и Focus
-internal/overlay/overlay.go            старый ready-тост
+internal/overlay/overlay.go            класс окна, обработка сообщений и DIB-поверхность резервной Buff Panel
 internal/winapi/winapi.go              WinAPI bindings/constants/structs
 AGENTS.md                              правила агента
 docs/*.md                              документация
