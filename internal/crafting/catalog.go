@@ -31,6 +31,8 @@ type Recipe struct {
 }
 
 type ItemRow struct {
+	Path     string    `json:"-"`
+	Excluded bool      `json:"-"`
 	Item     string    `json:"item"`
 	Name     string    `json:"name"`
 	Have     int64     `json:"have"`
@@ -108,6 +110,12 @@ func ExampleInventory() map[string]int64 {
 }
 
 func Calculate(recipeID string, quantity int64, inventory map[string]int64) (Calculation, error) {
+	return CalculateWithExclusions(recipeID, quantity, inventory, nil)
+}
+
+// CalculateWithExclusions учитывает готовые предметы вместо их крафта только
+// в выбранных ветках. Один и тот же материал может встречаться в разных рецептах.
+func CalculateWithExclusions(recipeID string, quantity int64, inventory map[string]int64, excluded map[string]bool) (Calculation, error) {
 	loadCatalog()
 	if catalogErr != nil {
 		return Calculation{}, catalogErr
@@ -134,6 +142,7 @@ func Calculate(recipeID string, quantity int64, inventory map[string]int64) (Cal
 	for item, count := range inventory {
 		remaining[item], original[item] = count, count
 	}
+	baseUsed := make(map[string]int64)
 	baseDemand := make(map[string]int64)
 	baseOrder := make([]string, 0)
 	seenBase := make(map[string]bool)
@@ -144,8 +153,8 @@ func Calculate(recipeID string, quantity int64, inventory map[string]int64) (Cal
 		BaseMaterials: make([]ItemRow, 0),
 	}
 
-	var expand func(string, int64, map[string]bool) (ItemRow, error)
-	expand = func(item string, required int64, parents map[string]bool) (ItemRow, error) {
+	var expand func(string, string, int64, map[string]bool) (ItemRow, error)
+	expand = func(parentPath, item string, required int64, parents map[string]bool) (ItemRow, error) {
 		if required < 1 {
 			return ItemRow{}, errors.New("invalid ingredient amount")
 		}
@@ -153,10 +162,14 @@ func Calculate(recipeID string, quantity int64, inventory map[string]int64) (Cal
 		used := min(have, required)
 		remaining[item] = have - used
 		missing := required - used
-		row := ItemRow{Item: item, Name: itemName(item), Have: have, Required: required, Missing: missing}
+		path := parentPath + "/" + item
+		row := ItemRow{Path: path, Item: item, Name: itemName(item), Have: have, Required: required, Missing: missing}
 
 		childRecipe, craftable := byID[item]
-		if !craftable {
+		row.Excluded = craftable && excluded[path]
+		if !craftable || row.Excluded {
+			// Запас, потраченный на другую ветку, нельзя списать повторно.
+			baseUsed[item] += used
 			if !seenBase[item] {
 				seenBase[item] = true
 				baseOrder = append(baseOrder, item)
@@ -185,7 +198,7 @@ func Calculate(recipeID string, quantity int64, inventory map[string]int64) (Cal
 			if !ok {
 				return ItemRow{}, errors.New("crafting amount is too large")
 			}
-			child, err := expand(ingredient.Item, needed, nextParents)
+			child, err := expand(path, ingredient.Item, needed, nextParents)
 			if err != nil {
 				return ItemRow{}, err
 			}
@@ -199,7 +212,7 @@ func Calculate(recipeID string, quantity int64, inventory map[string]int64) (Cal
 		if !ok {
 			return Calculation{}, errors.New("crafting amount is too large")
 		}
-		row, err := expand(ingredient.Item, needed, map[string]bool{})
+		row, err := expand("", ingredient.Item, needed, map[string]bool{})
 		if err != nil {
 			return Calculation{}, err
 		}
@@ -207,7 +220,7 @@ func Calculate(recipeID string, quantity int64, inventory map[string]int64) (Cal
 	}
 	for _, item := range baseOrder {
 		required := baseDemand[item]
-		have := original[item]
+		have := baseUsed[item] + remaining[item]
 		result.BaseMaterials = append(result.BaseMaterials, ItemRow{
 			Item: item, Name: itemName(item), Have: have, Required: required,
 			Missing: max(int64(0), required-have),
