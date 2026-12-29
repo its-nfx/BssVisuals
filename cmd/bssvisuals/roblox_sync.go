@@ -23,6 +23,7 @@ const (
 )
 
 type gameConnection struct {
+	manual   bool
 	target   uintptr
 	ctx      context.Context
 	cancel   context.CancelFunc
@@ -105,7 +106,7 @@ func (c *syncController) setDetector(detect func(uintptr) (bool, bool)) {
 func (c *syncController) pollAuto() {
 	c.mu.Lock()
 	detect, target, game := c.detect, c.target, c.game
-	if c.closed || detect == nil || target == 0 || (c.state.Status != appearance.SyncReady && c.state.Status != appearance.SyncActive) {
+	if c.closed || detect == nil || target == 0 || (game != nil && game.manual) || (c.state.Status != appearance.SyncReady && c.state.Status != appearance.SyncActive) {
 		c.mu.Unlock()
 		return
 	}
@@ -195,7 +196,13 @@ func (c *syncController) SetEnabled(enabled bool) error {
 	if c.detect != nil && (enabled || c.state.Enabled()) {
 		c.auto = autoDetection{paused: !enabled}
 	}
-	return c.setEnabledLocked(enabled)
+	previous := c.game
+	err := c.setEnabledLocked(enabled)
+	if enabled && err == nil && previous == nil {
+		// Только окно Roblox или пользователь завершают ручную сессию.
+		c.game.manual = true
+	}
+	return err
 }
 
 func (c *syncController) setEnabledLocked(enabled bool) error {

@@ -59,6 +59,38 @@ func TestAutoSyncLifecycle(t *testing.T) {
 	waitSyncStatus(t, c, appearance.SyncActive)
 }
 
+func TestManualSyncDuringDetection(t *testing.T) {
+	for _, status := range []string{appearance.SyncDetecting, appearance.SyncWaiting} {
+		t.Run(status, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			c := &syncController{ctx: ctx, cancel: cancel, target: 1, state: appearance.RobloxSyncState{Status: appearance.SyncReady},
+				exists: func(h uintptr) bool { return h == 1 }, setStarted: func(int64) {}, runGame: func(ctx context.Context, _ uintptr, ready func()) { ready(); <-ctx.Done() }}
+			defer c.Close()
+			c.setDetector(func(uintptr) (bool, bool) { return false, true })
+			if status == appearance.SyncWaiting {
+				c.pollAuto()
+			}
+			if state := c.State(); state.Status != status || !state.ToggleAvailable() {
+				t.Errorf("manual switch unavailable: %+v", state)
+			}
+			if err := c.SetEnabled(true); err != nil {
+				t.Fatal(err)
+			}
+			waitSyncStatus(t, c, appearance.SyncActive)
+			for range 30 {
+				c.pollAuto()
+			}
+			if target, _ := c.ActiveTarget(); target != 1 {
+				t.Fatal("missing labels disconnected manual session")
+			}
+			if err := c.SetEnabled(false); err != nil {
+				t.Fatal(err)
+			}
+			waitSyncStatus(t, c, appearance.SyncReady)
+		})
+	}
+}
+
 func TestRobloxSyncLifecycle(t *testing.T) {
 	var target atomic.Uintptr
 	var searches atomic.Int32

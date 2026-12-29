@@ -228,10 +228,10 @@ func (s *shell) hudControl(gtx layout.Context, interactive bool) layout.Dimensio
 		switch state.Status {
 		case appearance.SyncDetecting, appearance.SyncWaiting:
 			connected = "Detecting game"
-			description = "Keep Roblox in front so Auto Sync can check Honey and Pollen."
+			description = "Keep Roblox in front for Auto Sync or connect manually."
 			if state.Status == appearance.SyncWaiting {
 				connected = "Waiting for BSS"
-				description = "Join Bee Swarm Simulator to connect automatically."
+				description = "Join BSS for Auto Sync or connect manually."
 			}
 			statusColor = rgb(0xf0cd73)
 			statusIcon = o.syncClock

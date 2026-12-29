@@ -18,5 +18,7 @@ type RobloxSyncState struct {
 	Message  string `json:"message,omitempty"`
 }
 
-func (s RobloxSyncState) Enabled() bool         { return s.Status == SyncConnecting || s.Status == SyncActive }
-func (s RobloxSyncState) ToggleAvailable() bool { return s.Status == SyncReady || s.Enabled() }
+func (s RobloxSyncState) Enabled() bool { return s.Status == SyncConnecting || s.Status == SyncActive }
+func (s RobloxSyncState) ToggleAvailable() bool {
+	return s.Status == SyncReady || s.Status == SyncDetecting || s.Status == SyncWaiting || s.Enabled()
+}
