@@ -134,6 +134,7 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 	var lastScale, lastOpacity int
 	var lastRows [maxBuffRows]bool
 	var lastLeft int
+	var tracker starTracker
 	var lastTimers, lastStacks [maxBuffRows]int
 	var boostSamples [maxBuffRows]boostSample
 	var shown bool
@@ -149,6 +150,10 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 		panel := state.BuffPanel
 		selected := selectedBuffRows(panel)
 		var star starReading
+		var activeScorching bool
+		if !panel.Enabled || !panel.ScorchingStar {
+			tracker = starTracker{}
+		}
 		var readings [maxBuffRows]buffReading
 		var stacks [maxBuffRows]int
 		if !panel.Enabled || selected == ([maxBuffRows]bool{}) {
@@ -203,14 +208,15 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 						}
 					}
 					// После чтения верхних баффов повторно используем DIB для полосы над хотбаром.
-					if panel.ScorchingStar && !activeStar(pixels, int(captureW)) {
+					if panel.ScorchingStar {
+						activeScorching = activeStar(pixels, int(captureW))
 						w := min(captureW, 1100)
 						h := min(captureH, 120)
 						bottom := max(int32(0), rect.H-185)
 						copied, _, _ = winapi.BitBlt.Call(capture, 0, 0, uintptr(w), uintptr(h), screen, uintptr(rect.X+(rect.W-w)/2), uintptr(rect.Y+bottom), winapi.SRCCOPY)
 						if copied != 0 {
 							winapi.GdiFlush.Call()
-							star = readStar(pixels[:captureW*h], int(captureW), int(w)).visible()
+							star = readStar(pixels[:captureW*h], int(captureW), int(w))
 						}
 					}
 				}
@@ -218,6 +224,11 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 		}
 
 		now := time.Now()
+		if inGame && panel.ScorchingStar {
+			star = tracker.update(star, activeScorching, now)
+		} else {
+			tracker = starTracker{}
+		}
 		var timers [maxBuffRows]int
 		for i := range timers {
 			if inGame && selected[i] {

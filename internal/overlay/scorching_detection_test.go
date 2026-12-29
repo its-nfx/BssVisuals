@@ -5,6 +5,7 @@ import (
 	"math/bits"
 	"os"
 	"testing"
+	"time"
 )
 
 func starFrame(t *testing.T, name string) ([]uint32, int) {
@@ -60,16 +61,21 @@ func TestStarNeighbors(t *testing.T) {
 }
 
 func TestStarCounterTransitions(t *testing.T) {
-	for _, tc := range []struct {
+	type sample struct {
 		name   string
 		x, y   int
 		digits []int
 		want   starReading
-	}{
+	}
+	cases := []sample{
 		{"51s", 42, 27, []int{1, 5, 10}, starReading{seconds: 15}},
 		{"51s", 42, 27, []int{7, 10}, starReading{seconds: 7}},
 		{"13", 67, 27, []int{2, 9}, starReading{left: 1}},
-	} {
+	}
+	for n := 1; n <= 9; n++ {
+		cases = append(cases, sample{"13", 67, 27, []int{n}, starReading{left: 30 - n}})
+	}
+	for _, tc := range cases {
 		p, w := starFrame(t, "testdata/star_"+tc.name+".png")
 		for y := 0; y < 12; y++ {
 			i := (tc.y+3+y)*w + tc.x
@@ -95,6 +101,30 @@ func TestStarCounterTransitions(t *testing.T) {
 		}
 		if got := readStar(p, w, w).visible(); got != tc.want {
 			t.Errorf("%v: got %+v want %+v", tc.digits, got, tc.want)
+		}
+	}
+}
+
+func TestStarTracker(t *testing.T) {
+	var tracker starTracker
+	start := time.Unix(100, 0)
+	for _, tc := range []struct {
+		ms     int
+		read   starReading
+		active bool
+		want   starReading
+	}{
+		{0, starReading{left: 27}, true, starReading{left: 27}},
+		{600, starReading{}, false, starReading{left: 27}},
+		{1000, starReading{}, false, starReading{}},
+		{2000, starReading{seconds: 24}, true, starReading{}},
+		{11000, starReading{}, false, starReading{seconds: 15}},
+		{14000, starReading{seconds: 12}, false, starReading{seconds: 12}},
+		{20000, starReading{}, false, starReading{seconds: 6}},
+		{26000, starReading{}, false, starReading{}},
+	} {
+		if got := tracker.update(tc.read, tc.active, start.Add(time.Duration(tc.ms)*time.Millisecond)); got != tc.want {
+			t.Errorf("%d: %+v want %+v", tc.ms, got, tc.want)
 		}
 	}
 }

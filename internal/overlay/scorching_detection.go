@@ -1,6 +1,9 @@
 package overlay
 
-import "math/bits"
+import (
+	"math/bits"
+	"time"
+)
 
 const (
 	starCooldown = 60
@@ -17,7 +20,11 @@ func activeStar(p []uint32, w int) bool {
 	for y := 16; y < len(p)/w; y++ {
 		for x := 16; x < w-16; x++ {
 			i := y*w + x
-			if redness(p[i]) < 165 || p[i]&255 > 25 {
+			// Сплошная красная шкала Pollen и пламя не имеют такой сердцевины.
+			core := func(c uint32) bool {
+				return c>>16&255 >= 225 && c>>16&255 <= 245 && c>>8&255 >= 45 && c>>8&255 <= 64 && c&255 <= 20
+			}
+			if !core(p[i]) || !core(p[i-5]) || !core(p[i+4]) || !core(p[i-5*w]) {
 				continue
 			}
 			if redness(p[i-10*w]) > 110 && redness(p[i-5*w-11]) > 100 && redness(p[i-4*w+10]) > 95 &&
@@ -51,16 +58,18 @@ func starNumber(p []uint32, w, i int, cd bool) (int, int) {
 		for x, c := range p[i+(y+3)*w-12 : i+(y+3)*w+17] {
 			ink := min(c>>16&255, c>>8&255, c&255) > 165
 			if cd {
-				ink = redness(c) > 45 && c>>16&255 > 105
+				r, g, b := int(c>>16&255), int(c>>8&255), int(c&255)
+				ink = r > 110 && r < 210 && g*2-r > -16 && g*2-r < 16 && b*9-r*4 > -63 && b*9-r*4 < 63
 			}
 			if ink {
 				lines[y] |= 1 << x
 			}
 		}
 	}
-	var columns uint32
+	var columns, seen uint32
 	for _, line := range lines {
-		columns |= line
+		columns |= seen & line
+		seen |= line
 	}
 	end := 27
 	total, err := 0, 0
@@ -122,6 +131,38 @@ func starNumber(p []uint32, w, i int, cd bool) (int, int) {
 	return total, err
 }
 
+type starTracker struct {
+	expiry     time.Time
+	lastTokens time.Time
+	left       int
+}
+
+// При пропусках кадров КД продолжает идти, а токены кратко сохраняются.
+func (s *starTracker) update(v starReading, active bool, now time.Time) starReading {
+	if v.left > 0 {
+		*s = starTracker{left: v.left, lastTokens: now}
+		return v
+	}
+	if v.seconds > 0 {
+		s.left = 0
+		next := now.Add(time.Duration(v.seconds) * time.Second)
+		if s.expiry.Before(now) || next.Before(s.expiry) || next.Sub(s.expiry) > time.Second {
+			s.expiry = next
+		}
+	}
+	if active {
+		s.left = 0
+		return starReading{}
+	}
+	if s.expiry.After(now) {
+		return starReading{seconds: int((s.expiry.Sub(now) + time.Second - 1) / time.Second)}.visible()
+	}
+	if s.left > 0 && now.Sub(s.lastTokens) < time.Second {
+		return starReading{left: s.left}
+	}
+	return starReading{}
+}
+
 func (s starReading) visible() starReading {
 	if s.seconds > starCooldown-starActive {
 		return starReading{}
@@ -136,18 +177,25 @@ func readStar(p []uint32, w, width int) starReading {
 		for x := 13; x < width-16; x++ {
 			i := y*w + x
 			r := redness(p[i])
-			if r < 16 || redness(p[i-9*w]) < 13 || redness(p[i-3*w-7]) < 12 || redness(p[i-3*w+3]) < 10 ||
-				redness(p[i-9*w-8]) > 0 || redness(p[i-9*w+9]) > 0 || redness(p[i-10]) > 5 || redness(p[i+10]) > 5 {
+			// На КД сквозь звезду виден фон. Ищем контраст лучей относительно соседних пикселей.
+			ready := r > 170 && p[i]&255 < 20 && redness(p[i-9*w]) >= 13 &&
+				redness(p[i-3*w-7]) >= 12 && redness(p[i-3*w+3]) >= 10 &&
+				redness(p[i-9*w-8]) <= 0 && redness(p[i-9*w+9]) <= 0 &&
+				redness(p[i-10]) <= 5 && redness(p[i+10]) <= 5
+			cd := !ready && redness(p[i-4*w-11])-redness(p[i-5*w-11]) >= 14 &&
+				redness(p[i-4*w+9])-redness(p[i-5*w+9]) >= 15 &&
+				redness(p[i-9*w-2])-redness(p[i-9*w-7]) >= 25
+			if !cd && !ready {
 				continue
 			}
-			cd := r < 110
+
 			v, score := starNumber(p, w, i, cd)
 			if v < 0 || score >= best {
 				continue
 			}
 			if cd && v > 0 && v <= starCooldown {
 				result = starReading{seconds: v}
-			} else if !cd && v < starGoal && r > 170 {
+			} else if ready && v < starGoal {
 				result = starReading{left: starGoal - v}
 			} else {
 				continue
