@@ -62,13 +62,20 @@ func (w *Window) WatchRightCtrl(ctx context.Context, game uintptr) {
 	ticks := time.NewTicker(interval)
 	defer ticks.Stop()
 	key := ctrlState{held: winapi.RightCtrlHeld()}
+	var quick quickSettings
+	defer quick.reset()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticks.C:
-			if key.pressed(winapi.RightCtrlHeld(), time.Now()) && ctx.Err() == nil {
-				w.toggleFocus(ctx, game)
+			now := time.Now()
+			// SW_RESTORE асинхронный: не снимаем закрепление во время восстановления.
+			if !now.Before(key.resume) {
+				quick.check(game)
+			}
+			if key.pressed(winapi.RightCtrlHeld(), now) && ctx.Err() == nil {
+				w.toggleFocus(ctx, game, &quick)
 				key.resume = time.Now().Add(200 * time.Millisecond)
 			}
 		}
@@ -86,7 +93,33 @@ func (k *ctrlState) pressed(down bool, now time.Time) bool {
 	return pressed
 }
 
-func (w *Window) toggleFocus(ctx context.Context, game uintptr) {
+// Режим живёт в обработчике одной сессии, независимо от обычного запуска Gio.
+type quickSettings struct {
+	hwnd uintptr
+}
+
+func (q *quickSettings) reset() {
+	if q.hwnd != 0 {
+		winapi.QuickSettings(q.hwnd, false)
+		q.hwnd = 0
+	}
+}
+
+func (q *quickSettings) keep(front, game uintptr, minimized bool) bool {
+	return q.hwnd != 0 && !minimized && (front == q.hwnd || front == game)
+}
+
+func (q *quickSettings) check(game uintptr) {
+	if q.hwnd == 0 {
+		return
+	}
+	iconic, _, _ := winapi.IsIconic.Call(q.hwnd)
+	if !q.keep(winapi.ForegroundRoot(), game, iconic != 0) {
+		q.reset()
+	}
+}
+
+func (w *Window) toggleFocus(ctx context.Context, game uintptr, quick *quickSettings) {
 	front := winapi.ForegroundRoot()
 	w.mu.Lock()
 	hwnd, main := w.hwnd, w.main
@@ -96,7 +129,15 @@ func (w *Window) toggleFocus(ctx context.Context, game uintptr) {
 	}
 	switch front {
 	case game:
+		if quick.hwnd == hwnd {
+			// После клика по инвентарю фокус уже у игры.
+			quick.reset()
+			winapi.MinimizeInactive(hwnd)
+			return
+		}
 		if winapi.SwitchFocus(game, hwnd) {
+			quick.hwnd = hwnd
+			winapi.QuickSettings(hwnd, true)
 			main.Invalidate()
 		}
 	case hwnd:
@@ -111,6 +152,7 @@ func (w *Window) toggleFocus(ctx context.Context, game uintptr) {
 			return
 		}
 		if ctx.Err() == nil && winapi.SwitchFocus(hwnd, game) {
+			quick.reset()
 			winapi.MinimizeInactive(hwnd)
 		}
 	}
