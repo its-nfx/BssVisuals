@@ -1,6 +1,10 @@
 package overlay
 
-import "bssvisuals/internal/appearance"
+import (
+	"slices"
+
+	"bssvisuals/internal/appearance"
+)
 
 const (
 	firstMorphIndex = 4
@@ -28,5 +32,7 @@ func visibleBuffRows(panel appearance.BuffPanelSettings, timers [maxBuffRows]int
 	for i := range rows {
 		rows[i] = rows[i] && timers[i] > 0
 	}
+	// Скрываем одиночную звезду, не прерывая отсчёт КД.
+	rows[scorchingIndex] = rows[scorchingIndex] && slices.Contains(rows[:scorchingIndex], true)
 	return rows
 }

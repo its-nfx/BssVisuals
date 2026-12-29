@@ -5,6 +5,23 @@ import (
 	"testing"
 )
 
+func TestStarNeedsVisibleCompanion(t *testing.T) {
+	panel := appearance.BuffPanelSettings{Enabled: true, ScorchingStar: true, Precision: true, BearMorph: true}
+	for _, value := range []int{12, 27} {
+		timers := [maxBuffRows]int{scorchingIndex: value, 0: 10}
+		for _, other := range []int{2, firstMorphIndex + 5} {
+			timers[other] = 8
+			if rows := visibleBuffRows(panel, timers); !rows[other] || !rows[scorchingIndex] {
+				t.Errorf("missing companion or star: %v", rows)
+			}
+			timers[other] = 0
+			if rows := visibleBuffRows(panel, timers); rows != ([maxBuffRows]bool{}) {
+				t.Errorf("disabled Red Boost kept star visible: %v", rows)
+			}
+		}
+	}
+}
+
 func TestVisibleBuffRows(t *testing.T) {
 	panel := appearance.BuffPanelSettings{Enabled: true, RedBoost: true, Focus: true, Precision: true}
 	for _, c := range []struct {
