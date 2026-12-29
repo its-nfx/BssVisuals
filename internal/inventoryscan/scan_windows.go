@@ -580,7 +580,12 @@ func (p panel) signature(im *image.RGBA) uint64 {
 }
 
 func capture(rect roblox.Rect) (*image.RGBA, error) {
-	w, h := min(rect.W, 700), min(rect.H, 1500)
+	rect.W, rect.H = min(rect.W, 700), min(rect.H, 1500)
+	return captureRegion(rect)
+}
+
+func captureRegion(rect roblox.Rect) (*image.RGBA, error) {
+	w, h := rect.W, rect.H
 	err := errors.New("Could not capture the Roblox window.")
 	screen, _, _ := winapi.GetDC.Call(0)
 	if screen == 0 {
