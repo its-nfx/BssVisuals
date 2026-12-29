@@ -1,0 +1,71 @@
+//go:build windows
+
+package nativeui
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"bssvisuals/internal/appstate"
+	"bssvisuals/internal/roblox"
+	"bssvisuals/internal/winapi"
+	"gioui.org/app"
+)
+
+func TestRightCtrlHeldOnConnect(t *testing.T) {
+	key := ctrlState{held: true}
+	for i, down := range []bool{true, true, false, true, true, true, false, true, false} {
+		if key.pressed(down) != (i == 3 || i == 7) {
+			t.Fatalf("unexpected toggle at sample %d", i)
+		}
+	}
+}
+
+// Ручная проверка с запущенной игрой, без отправки ввода.
+func TestRightCtrlDesktop(t *testing.T) {
+	if os.Getenv("BSS_TEST_FOCUS") != "1" {
+		t.Skip("requires interactive desktop")
+	}
+	game := roblox.Find()
+	if game == 0 || game != winapi.ForegroundRoot() {
+		t.Skip("requires foreground Roblox")
+	}
+	w := NewWindow(nil, OverviewInfo{}, appstate.New(100, nil, nil, t.TempDir(), nil))
+	w.main = new(app.Window)
+	go w.run(w.main)
+	wait := func(label string, ready func() bool) {
+		start := time.Now()
+		for !ready() {
+			if time.Since(start) > 4*time.Second {
+				t.Fatalf("%s timeout, foreground %v", label, winapi.ForegroundRoot())
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Log(label, time.Since(start))
+	}
+	var main uintptr
+	wait("open", func() bool {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		main = w.hwnd
+		return main != 0
+	})
+	if winapi.ForegroundRoot() == main {
+		raiseWindow(game)
+	}
+	wait("game", func() bool { return winapi.ForegroundRoot() == game })
+	for range 3 {
+		w.toggleFocus(context.Background(), game)
+		wait("Gio", func() bool {
+			iconic, _, _ := winapi.IsIconic.Call(main)
+			return iconic == 0 && winapi.ForegroundRoot() == main
+		})
+		w.toggleFocus(context.Background(), game)
+		wait("back", func() bool {
+			iconic, _, _ := winapi.IsIconic.Call(main)
+			return iconic != 0 && winapi.ForegroundRoot() == game
+		})
+	}
+}

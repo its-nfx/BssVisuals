@@ -2,15 +2,82 @@
 
 package winapi
 
-import "unsafe"
+import (
+	"runtime"
+	"unsafe"
+)
 
 var (
+	isWindowEnabled   = user32.NewProc("IsWindowEnabled")
+	attachThreadInput = user32.NewProc("AttachThreadInput")
+	isHungAppWindow   = user32.NewProc("IsHungAppWindow")
 	ShowWindowAsync   = user32.NewProc("ShowWindowAsync")
 	flashWindowEx     = user32.NewProc("FlashWindowEx")
 	getWindowRect     = user32.NewProc("GetWindowRect")
 	monitorFromWindow = user32.NewProc("MonitorFromWindow")
 	getMonitorInfo    = user32.NewProc("GetMonitorInfoW")
 )
+
+func RightCtrlHeld() bool {
+	const vkRControl = 0xA3
+	state, _, _ := asyncKey.Call(vkRControl)
+	return state&0x8000 != 0
+}
+
+func ForegroundRoot() uintptr {
+	fg, _, _ := GetForegroundWindow.Call()
+	root, _, _ := GetAncestor.Call(fg, GA_ROOT)
+	return root
+}
+
+// SwitchFocus не меняет режим полноэкранного окна и не перехватывает
+// фокус, если пользователь успел переключиться в другую программу.
+func SwitchFocus(from, to uintptr) bool {
+	if from == 0 || to == 0 || ForegroundRoot() != from {
+		return false
+	}
+	if enabled, _, _ := isWindowEnabled.Call(to); enabled == 0 {
+		return false
+	}
+	if minimized, _, _ := IsIconic.Call(to); minimized != 0 {
+		ShowWindowAsync.Call(to, SW_RESTORE)
+	}
+	if ok, _, _ := SetForegroundWindow.Call(to); ok != 0 {
+		return true
+	}
+	if ForegroundRoot() == from && retryFocus(from, to) {
+		return true
+	}
+	return ForegroundRoot() == to
+}
+
+// Когда Windows отказала фоновому окну, на время одного вызова объединяем
+// очереди ввода вызывающего потока и активного окна. Ввод не генерируем.
+func retryFocus(from, to uintptr) bool {
+	if hung, _, _ := isHungAppWindow.Call(from); hung != 0 {
+		return false
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	var msg MSG
+	PeekMessageW.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0, 0)
+	self, _, _ := GetCurrentThreadId.Call()
+	other, _, _ := GetWindowThreadProcessId.Call(from, 0)
+	if other == 0 || other == self || ForegroundRoot() != from {
+		return false
+	}
+	if ok, _, _ := attachThreadInput.Call(self, other, 1); ok == 0 {
+		return false
+	}
+	defer attachThreadInput.Call(self, other, 0)
+	ok, _, _ := SetForegroundWindow.Call(to)
+	return ok != 0
+}
+
+func MinimizeInactive(hwnd uintptr) {
+	const swShowMinNoActive = 7
+	ShowWindowAsync.Call(hwnd, swShowMinNoActive)
+}
 
 const (
 	flashStop       = 0

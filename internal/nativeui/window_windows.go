@@ -3,10 +3,12 @@
 package nativeui
 
 import (
-	"bssvisuals/internal/appstate"
+	"context"
 	"fmt"
 	"sync"
+	"time"
 
+	"bssvisuals/internal/appstate"
 	"bssvisuals/internal/overlay"
 	"bssvisuals/internal/winapi"
 
@@ -17,17 +19,18 @@ import (
 
 // Window управляет окном настроек Gio и панелью отладки интерфейса.
 type Window struct {
-	mu         sync.Mutex
-	main       *app.Window
-	tester     *app.Window
-	hwnd       uintptr
-	testerHWND uintptr
-	paired     bool
-	logo       []byte
-	choice     fontChoice
-	motion     motionChoice
-	overview   OverviewInfo
-	watermark  *appstate.Session
+	mu           sync.Mutex
+	main         *app.Window
+	tester       *app.Window
+	hwnd         uintptr
+	returnToGame func()
+	testerHWND   uintptr
+	paired       bool
+	logo         []byte
+	choice       fontChoice
+	motion       motionChoice
+	overview     OverviewInfo
+	watermark    *appstate.Session
 }
 
 func NewWindow(logo []byte, overview OverviewInfo, watermark *appstate.Session) *Window {
@@ -51,6 +54,58 @@ func (w *Window) openDebugPanel() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.openDebugPanelLocked()
+}
+
+// WatchRightCtrl работает только в течение активного Roblox Sync.
+func (w *Window) WatchRightCtrl(ctx context.Context, game uintptr) {
+	const interval = 12 * time.Millisecond
+	ticks := time.NewTicker(interval)
+	defer ticks.Stop()
+	key := ctrlState{held: winapi.RightCtrlHeld()}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticks.C:
+			if key.pressed(winapi.RightCtrlHeld()) && ctx.Err() == nil {
+				w.toggleFocus(ctx, game)
+			}
+		}
+	}
+}
+
+type ctrlState struct{ held bool }
+
+func (k *ctrlState) pressed(down bool) bool {
+	pressed := down && !k.held
+	k.held = down
+	return pressed
+}
+
+func (w *Window) toggleFocus(ctx context.Context, game uintptr) {
+	front := winapi.ForegroundRoot()
+	w.mu.Lock()
+	hwnd, main := w.hwnd, w.main
+	w.mu.Unlock()
+	if hwnd == 0 || main == nil || game == 0 {
+		return
+	}
+	switch front {
+	case game:
+		if winapi.SwitchFocus(game, hwnd) {
+			main.Invalidate()
+		}
+	case hwnd:
+		// Последний ввод обрабатываем на потоке интерфейса до сворачивания.
+		w.mu.Lock()
+		w.returnToGame = func() {
+			if ctx.Err() == nil && winapi.SwitchFocus(hwnd, game) {
+				winapi.MinimizeInactive(hwnd)
+			}
+		}
+		w.mu.Unlock()
+		main.Invalidate()
+	}
 }
 
 func (w *Window) openDebugPanelLocked() {
@@ -124,14 +179,22 @@ func (w *Window) run(window *app.Window) {
 			w.mu.Lock()
 			choice := w.choice
 			motion := w.motion
+			back := w.returnToGame
+			w.returnToGame = nil
 			w.mu.Unlock()
 			ui.setFont(choice)
 			ui.motion = motion
 			action := ui.update(gtx)
+			if back != nil && action == 0 {
+				ui.watermarkUI.commitText(true)
+				ui.commitHUDCoordFields(gtx)
+			}
 			ui.layout(gtx)
 			event.Frame(&ops)
 			if action != 0 {
 				window.Perform(action)
+			} else if back != nil {
+				back()
 			}
 		case app.DestroyEvent:
 			if event.Err != nil {

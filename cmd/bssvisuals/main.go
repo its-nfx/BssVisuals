@@ -100,6 +100,7 @@ func run() {
 		OpenDiscord:    func() bool { return winapi.OpenBrowser("https://discord.gg/6cjdnH5Usc") },
 		ReadRobloxSync: controller.State, SetRobloxSync: controller.SetEnabled, Exit: settings.RequestExit,
 	}, settings)
+	controller.watchHotkey = nativeWindow.WatchRightCtrl
 	nativeWindow.Open()
 	select {
 	case <-trayExit:
