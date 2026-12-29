@@ -52,9 +52,12 @@ var bearScienceIcon []byte
 
 const stingerIndex = 3
 
-var buffAssets = [...][]byte{redBoostIcon, focusIcon, precisionIcon, stingerIcon, bearBlackIcon, bearBrownIcon, bearPandaIcon, bearPolarIcon, bearMotherIcon, bearScienceIcon}
-var buffNames = [...]string{"Red Boost", "Focus", "Precision", "Stinger", "Black Bear", "Brown Bear", "Panda Bear", "Polar Bear", "Mother Bear", "Science Bear"}
-var buffDurations = [...]int{redBoostDuration, focusDuration, 60, stingerDuration, bearMorphDuration, bearMorphDuration, bearMorphDuration, bearMorphDuration, bearMorphDuration, bearMorphDuration}
+//go:embed scorching_icon.png
+var scorchingIcon []byte
+
+var buffAssets = [...][]byte{redBoostIcon, focusIcon, precisionIcon, stingerIcon, bearBlackIcon, bearBrownIcon, bearPandaIcon, bearPolarIcon, bearMotherIcon, bearScienceIcon, scorchingIcon}
+var buffNames = [...]string{"Red Boost", "Focus", "Precision", "Stinger", "Black Bear", "Brown Bear", "Panda Bear", "Polar Bear", "Mother Bear", "Science Bear", "Scorching Star"}
+var buffDurations = [...]int{redBoostDuration, focusDuration, 60, stingerDuration, bearMorphDuration, bearMorphDuration, bearMorphDuration, bearMorphDuration, bearMorphDuration, bearMorphDuration, starCooldown}
 
 func BuffIcons() []string {
 	icons := make([]string, len(buffAssets))
@@ -130,6 +133,7 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 	var lastAccent uint32
 	var lastScale, lastOpacity int
 	var lastRows [maxBuffRows]bool
+	var lastLeft int
 	var lastTimers, lastStacks [maxBuffRows]int
 	var boostSamples [maxBuffRows]boostSample
 	var shown bool
@@ -144,6 +148,7 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 		state := settings()
 		panel := state.BuffPanel
 		selected := selectedBuffRows(panel)
+		var star starReading
 		var readings [maxBuffRows]buffReading
 		var stacks [maxBuffRows]int
 		if !panel.Enabled || selected == ([maxBuffRows]bool{}) {
@@ -197,6 +202,17 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 							}
 						}
 					}
+					// После чтения верхних баффов повторно используем DIB для полосы над хотбаром.
+					if panel.ScorchingStar && !activeStar(pixels, int(captureW)) {
+						w := min(captureW, 1100)
+						h := min(captureH, 120)
+						bottom := max(int32(0), rect.H-185)
+						copied, _, _ = winapi.BitBlt.Call(capture, 0, 0, uintptr(w), uintptr(h), screen, uintptr(rect.X+(rect.W-w)/2), uintptr(rect.Y+bottom), winapi.SRCCOPY)
+						if copied != 0 {
+							winapi.GdiFlush.Call()
+							star = readStar(pixels[:captureW*h], int(captureW), int(w)).visible()
+						}
+					}
 				}
 			}
 		}
@@ -205,6 +221,10 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 		var timers [maxBuffRows]int
 		for i := range timers {
 			if inGame && selected[i] {
+				if i == scorchingIndex {
+					timers[i] = star.seconds + star.left
+					continue
+				}
 				if i >= firstMorphIndex {
 					timers[i] = boostSamples[i].updateMorph(readings[i].seconds, now)
 				} else {
@@ -237,7 +257,13 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 			active := make([]appearance.BuffRow, 0, rows)
 			for i, visible := range included {
 				if visible {
-					active = append(active, appearance.BuffRow{Icon: i, Name: buffNames[i], Seconds: timers[i], Duration: buffDurations[i], Stack: stacks[i]})
+					row := appearance.BuffRow{Icon: i, Name: buffNames[i], Seconds: timers[i], Duration: buffDurations[i], Stack: stacks[i]}
+					if i == scorchingIndex && star.left > 0 {
+						row.Seconds = 0
+						row.TokensLeft = star.left
+						row.Duration = starGoal
+					}
+					active = append(active, row)
 				}
 			}
 			if publish(active) {
@@ -258,7 +284,7 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 		opacity := state.BuffOpacity
 		drawW, rowH := scaledBuffSize(boxW, scale), scaledBuffSize(boxH, scale)
 		drawH := rowH * int32(rows)
-		changed := timers != lastTimers || stacks != lastStacks || style != lastStyle || included != lastRows || accent != lastAccent || scale != lastScale || opacity != lastOpacity
+		changed := lastLeft != star.left || timers != lastTimers || stacks != lastStacks || style != lastStyle || included != lastRows || accent != lastAccent || scale != lastScale || opacity != lastOpacity
 		x, y, fits := appearance.HUDPlacement(state.BuffPosition, rect.W, rect.H, drawW, drawH, rect.W/2, rect.H/2)
 		if !fits {
 			if shown {
@@ -295,6 +321,7 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 		}
 		position := winapi.POINT{X: rect.X + x, Y: rect.Y + y}
 		if changed || !shown {
+			lastLeft = star.left
 			clear(unsafe.Slice((*uint32)(maskBits), int(drawW*drawH)))
 			var rowIcons [maxBuffRows]image.Image
 			var rowTimers, rowDurations [maxBuffRows]int
@@ -306,6 +333,9 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 				}
 				y := int32(row)*rowH + scaledBuffSize(5, scale)
 				value := fmt.Sprintf("%ds", timers[i])
+				if i == scorchingIndex && star.left > 0 {
+					value = fmt.Sprintf("%d left", star.left)
+				}
 				name := buffNames[i]
 				valueX := drawW - scaledBuffSize(10, scale)
 				if stacks[i] > 0 {
@@ -323,7 +353,7 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 				row++
 			}
 			winapi.GdiFlush.Call()
-			drawBoostPanel(maskBits, layerBits, drawW, rowH, rowIcons[:rows], rowTimers[:rows], rowDurations[:rows], rowStackBounds[:rows], style, accent, scale)
+			drawBoostPanel(maskBits, layerBits, drawW, rowH, rowIcons[:rows], rowTimers[:rows], rowDurations[:rows], rowStackBounds[:rows], star, style, accent, scale)
 		}
 		if !shown || changed || position != lastPosition {
 			size := winapi.SIZE{CX: drawW, CY: drawH}
@@ -363,7 +393,7 @@ func drawPrecisionText(dc uintptr, text string, x, y int32, alignRight bool) int
 	return size.CX
 }
 
-func drawBoostPanel(maskBits, layerBits unsafe.Pointer, w, rowH int32, icons []image.Image, timers, durations []int, stackBounds []image.Rectangle, bssStyle bool, accent uint32, scale int) {
+func drawBoostPanel(maskBits, layerBits unsafe.Pointer, w, rowH int32, icons []image.Image, timers, durations []int, stackBounds []image.Rectangle, star starReading, bssStyle bool, accent uint32, scale int) {
 	h := rowH * int32(len(timers))
 	mask := unsafe.Slice((*uint32)(maskBits), int(w*h))
 	layer := unsafe.Slice((*uint32)(layerBits), int(w*h))
@@ -398,7 +428,17 @@ func drawBoostPanel(maskBits, layerBits unsafe.Pointer, w, rowH int32, icons []i
 				progressColor = 0x8065a9
 			}
 		}
-		fillWidth := int32(seconds) * (w - 2*margin) / int32(durations[row])
+		duration := durations[row]
+		if row == len(timers)-1 {
+			if star.left > 0 {
+				seconds = starGoal - star.left
+				duration = starGoal
+				progressColor = 0xffa342
+			} else if star.seconds > 0 {
+				progressColor = 0xff6354
+			}
+		}
+		fillWidth := int32(seconds) * (w - 2*margin) / int32(duration)
 		icon := icons[row]
 		bounds := icon.Bounds()
 		timerLeft := w - s(66)

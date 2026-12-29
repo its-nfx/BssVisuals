@@ -18,7 +18,7 @@ const (
 	hudScaleMax                = 150
 	hudOpacityMin              = 0
 	hudOpacityMax              = 100
-	hudBuffPreviewRowCount     = 5
+	hudBuffPreviewRowCount     = appearance.BuffCount
 	hudBuffPreviewPrecisionRow = 2
 )
 
@@ -42,6 +42,7 @@ var hudBuffRows = [hudBuffPreviewRowCount]hudBuffRow{
 	{label: "Precision", stacks: 7, icon: 2},
 	{label: "Stinger", icon: 3},
 	{label: "Bear Morph", icon: 5},
+	{label: "Scorching Star", icon: appearance.ScorchingIcon},
 }
 
 func hudVisibleBuffRows(selection [appearance.BuffCount]bool) []hudBuffRow {

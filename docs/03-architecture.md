@@ -179,6 +179,7 @@ Gio → Session.UpdateHUD → appearance.Watermark.BuffPanel
 overlay.RunPrecision ← current settings callback
   → BitBlt верхней полосы клиентского окна Roblox
   → анализ цвета/формы значков и уровня заливки
+  → для Scorching Star проверка верхней звезды и чтение счётчика над хотбаром (до 1100×120 px в той же DIB)
   → таймеры Red Boost / Focus / Precision / Stinger / Bear Morph
   → BuffSource.Publish → WebView2 canvas → layered Buff Panel (189 px wide, 33 px per row at 1.00×)
 ```
@@ -219,10 +220,10 @@ Mother Bear и Science Bear используют отдельные цветов
 стака и таймер используют акцентный цвет текущей темы HUD. Stinger и Bear Morph
 не передаются детектору стаков.
 
-`BuffPanelSettings` хранит `Enabled`, настройки стаков и пять отслеживаемых категорий.
+`BuffPanelSettings` хранит `Enabled`, настройки стаков и шесть отслеживаемых категорий.
 Рендерятся только выбранные активные баффы; пустой список скрывает
 окно. Для Bear Morph выводятся все активные варианты. Пресет `Red`
-выбирает все пять категорий, `White` — все кроме Red Boost.
+выбирает все шесть категорий, `White` — все кроме Red Boost и Scorching Star.
 При загрузке старого профиля сохраняется выбор баффов, а `mode` приводится к
 `dynamic`. Поле сохраняется в JSON только для совместимости с предыдущей сборкой;
 из модели работающей панели оно удалено.

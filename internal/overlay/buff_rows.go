@@ -5,14 +5,16 @@ import "bssvisuals/internal/appearance"
 const (
 	firstMorphIndex = 4
 	morphCount      = bearMorphCount
-	maxBuffRows     = firstMorphIndex + morphCount
+	scorchingIndex  = firstMorphIndex + morphCount
+	maxBuffRows     = scorchingIndex + 1
 )
 
 func selectedBuffRows(panel appearance.BuffPanelSettings) [maxBuffRows]bool {
 	var rows [maxBuffRows]bool
+	rows[scorchingIndex] = panel.ScorchingStar
 	selected := panel.Selection()
 	copy(rows[:firstMorphIndex], selected[:firstMorphIndex])
-	for i := firstMorphIndex; i < maxBuffRows; i++ {
+	for i := firstMorphIndex; i < scorchingIndex; i++ {
 		rows[i] = panel.BearMorph
 	}
 	return rows

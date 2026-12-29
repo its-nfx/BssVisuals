@@ -57,9 +57,10 @@ function drawBuffPanel(state) {
     const barWidth = width - 2 * margin;
     buffCtx.fillStyle = css('--buff-track');
     buffCtx.fillRect(margin, barY, barWidth, barHeight);
-    buffCtx.fillStyle = css(row.duration === 20 ? '--buff-fill-focus' :
+    const star = row.name === 'Scorching Star';
+    buffCtx.fillStyle = row.tokensLeft ? '#ffa342' : star ? '#ff6354' : css(row.duration === 20 ? '--buff-fill-focus' :
       row.duration === 15 || row.duration === 30 ? '--buff-fill-red' : '--buff-fill-other');
-    buffCtx.fillRect(margin, barY, Math.floor(barWidth * Math.min(1, row.seconds / row.duration)), barHeight);
+    buffCtx.fillRect(margin, barY, Math.floor(barWidth * Math.min(1, row.tokensLeft ? 1 - row.tokensLeft / row.duration : row.seconds / row.duration)), barHeight);
 
     const icon = buffIcons[row.icon];
     if (icon && icon.complete && icon.naturalWidth) {
@@ -68,7 +69,7 @@ function drawBuffPanel(state) {
     const labelX = px(26);
     const textY = y + px(14);
     const label = row.name + (row.stack > 0 ? ' | ' : '');
-    const timer = `${row.seconds}s`;
+    const timer = row.tokensLeft ? `${row.tokensLeft} left` : `${row.seconds}s`;
     const timerRight = width - px(row.stack > 0 ? 8 : 10);
     const timerWidth = buffCtx.measureText(timer).width;
     const stack = row.stack > 0 ? `x${row.stack}` : '';

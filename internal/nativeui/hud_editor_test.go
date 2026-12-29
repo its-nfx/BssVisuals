@@ -36,7 +36,7 @@ func TestHUDGeometry(t *testing.T) {
 	if got := hudBuffOverlaySize(none, 100); got != (hudOverlaySize{W: 189, H: 33}) {
 		t.Fatalf("empty buff selection size = %+v", got)
 	}
-	all := [appearance.BuffCount]bool{true, true, true, true, true}
+	all := [appearance.BuffCount]bool{true, true, true, true, true, true}
 	if got := hudBuffOverlaySize(all, 100); got.H != 33*appearance.BuffCount {
 		t.Fatalf("full buff selection size = %+v", got)
 	}
@@ -47,7 +47,7 @@ func TestHUDGeometry(t *testing.T) {
 	if len(rows) != appearance.BuffCount {
 		t.Fatalf("full buff selection rows = %+v", rows)
 	}
-	for i, want := range []int{0, 1, 2, 3, 5} {
+	for i, want := range []int{0, 1, 2, 3, 5, appearance.ScorchingIcon} {
 		if rows[i].icon != want {
 			t.Fatalf("buff row %d icon = %d, want %d", i, rows[i].icon, want)
 		}

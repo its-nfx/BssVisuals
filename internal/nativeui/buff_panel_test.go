@@ -35,7 +35,7 @@ func TestBuffPanelEditorSharedSettings(t *testing.T) {
 	e.hideMax.Click()
 	s.update(gtx)
 	p := settings.Watermark().BuffPanel
-	if !p.Enabled || !p.ShowStacks || !p.HideMaxStacks || p.Selection() != [appearance.BuffCount]bool{true, true, true, true, true} {
+	if !p.Enabled || !p.ShowStacks || !p.HideMaxStacks || p.Selection() != [appearance.BuffCount]bool{true, true, true, true, true, true} {
 		t.Fatalf("red state %+v", p)
 	}
 	e.white.Click()
@@ -110,7 +110,7 @@ func TestBuffPresetMotion(t *testing.T) {
 	s.motion.easing = "Linear"
 	e := &s.buffUI
 	e.state = appearance.Watermark{BuffPanel: appearance.BuffPanelSettings{
-		Enabled: true, RedBoost: true, Focus: true, Precision: true, Stinger: true, BearMorph: true,
+		Enabled: true, RedBoost: true, Focus: true, Precision: true, Stinger: true, BearMorph: true, ScorchingStar: true,
 	}, BuffScale: 100, BuffOpacity: 100}
 	var ops op.Ops
 	start := time.Unix(100, 0)
@@ -122,14 +122,14 @@ func TestBuffPresetMotion(t *testing.T) {
 		return e.presetMotion[0].value(gtx.Now), e.presetMotion[1].value(gtx.Now)
 	}
 	frame(0)
-	e.state.BuffPanel.RedBoost = false
+	e.state.BuffPanel.RedBoost, e.state.BuffPanel.ScorchingStar = false, false
 	if red, white := frame(time.Millisecond); red != 1 || white != 0 {
 		t.Fatalf("preset highlight jumped: %v, %v", red, white)
 	}
 	if red, white := frame(61 * time.Millisecond); red != .5 || white != .5 {
 		t.Fatalf("preset highlight midpoint: %v, %v", red, white)
 	}
-	e.state.BuffPanel.RedBoost = true
+	e.state.BuffPanel.RedBoost, e.state.BuffPanel.ScorchingStar = true, true
 	if red, white := frame(61 * time.Millisecond); red != .5 || white != .5 {
 		t.Fatalf("rapid switch jumped: %v, %v", red, white)
 	}
@@ -137,7 +137,7 @@ func TestBuffPresetMotion(t *testing.T) {
 		t.Fatalf("preset highlight did not settle: %v, %v", red, white)
 	}
 	s.motion.enabled = false
-	e.state.BuffPanel.RedBoost = false
+	e.state.BuffPanel.RedBoost, e.state.BuffPanel.ScorchingStar = false, false
 	if red, white := frame(182 * time.Millisecond); red != 0 || white != 1 {
 		t.Fatalf("animations disabled: %v, %v", red, white)
 	}

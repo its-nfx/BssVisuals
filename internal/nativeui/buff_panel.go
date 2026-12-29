@@ -29,6 +29,7 @@ var buffPreviewRows = [...]appearance.BuffRow{
 	{Icon: 2, Name: "Precision", Seconds: 55, Duration: 60, Stack: 4},
 	{Icon: 3, Name: "Stinger", Seconds: 14, Duration: 30},
 	{Icon: 5, Name: "Brown Bear", Seconds: 19, Duration: 30},
+	{Icon: appearance.ScorchingIcon, Name: "Scorching Star", Seconds: 12, Duration: 60},
 }
 
 type buffPanelEditor struct {
@@ -72,16 +73,16 @@ func (s *shell) updateBuffPanel(gtx layout.Context) {
 	if e.hideMax.Clicked(gtx) && editable && p.ShowStacks {
 		p.HideMaxStacks = !p.HideMaxStacks
 	}
-	for i, field := range []*bool{&p.RedBoost, &p.Focus, &p.Precision, &p.Stinger, &p.BearMorph} {
+	for i, field := range []*bool{&p.RedBoost, &p.Focus, &p.Precision, &p.Stinger, &p.BearMorph, &p.ScorchingStar} {
 		if e.choices[i].Clicked(gtx) && editable {
 			*field = !*field
 		}
 	}
 	if e.red.Clicked(gtx) && editable {
-		p.RedBoost, p.Focus, p.Precision, p.Stinger, p.BearMorph = true, true, true, true, true
+		p.RedBoost, p.Focus, p.Precision, p.Stinger, p.BearMorph, p.ScorchingStar = true, true, true, true, true, true
 	}
 	if e.white.Clicked(gtx) && editable {
-		p.RedBoost, p.Focus, p.Precision, p.Stinger, p.BearMorph = false, true, true, true, true
+		p.RedBoost, p.Focus, p.Precision, p.Stinger, p.BearMorph, p.ScorchingStar = false, true, true, true, true, false
 	}
 	if p == e.state.BuffPanel {
 		return
@@ -125,7 +126,7 @@ func (s *shell) buffPanelPage(gtx layout.Context, interactive bool) layout.Dimen
 								})
 							}),
 							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-								return s.buffPresetButton(gtx, &e.red, "Red Hive", images[0], p.Selection() == [appearance.BuffCount]bool{true, true, true, true, true}, rgb(0xff9a91), &e.presetMotion[0], &e.presetHover[0])
+								return s.buffPresetButton(gtx, &e.red, "Red Hive", images[0], p.Selection() == [appearance.BuffCount]bool{true, true, true, true, true, true}, rgb(0xff9a91), &e.presetMotion[0], &e.presetHover[0])
 							}),
 							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 								return s.buffPresetButton(gtx, &e.white, "White Hive", images[1], p.Selection() == [appearance.BuffCount]bool{false, true, true, true, true}, black.text, &e.presetMotion[1], &e.presetHover[1])
@@ -329,14 +330,14 @@ func (s *shell) buffPreviewSurface(gtx layout.Context) layout.Dimensions {
 		fill := rgb(0xff8e85)
 		if row.Duration == 20 {
 			fill = rgb(0x9fe5a9)
-		} else if row.Duration == 60 {
+		} else if row.Duration == 60 && row.Icon != appearance.ScorchingIcon {
 			fill = rgb(0xe4caff)
 		}
 		if state.BSSStyle {
 			fill = rgb(0xaf4b44)
 			if row.Duration == 20 {
 				fill = rgb(0x4c805a)
-			} else if row.Duration == 60 {
+			} else if row.Duration == 60 && row.Icon != appearance.ScorchingIcon {
 				fill = rgb(0x8065a9)
 			}
 		}
