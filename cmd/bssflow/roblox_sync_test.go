@@ -3,7 +3,7 @@
 package main
 
 import (
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 	"context"
 	"sync/atomic"
 	"testing"

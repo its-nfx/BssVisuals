@@ -10,14 +10,14 @@ import (
 	"time"
 	"unsafe"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/appearance"
+	"bssflow/internal/roblox"
+	"bssflow/internal/winapi"
 )
 
 const (
-	className   = "BSSVisualsIndicator"
-	windowTitle = "BSS Visuals Indicator"
+	className   = "BssFlowIndicator"
+	windowTitle = "BssFlow Indicator"
 
 	// dotSize — диаметр точки в физических пикселях.
 	dotSize = 10

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"bssvisuals/internal/appstate"
+	"bssflow/internal/appstate"
 	"gioui.org/f32"
 	"gioui.org/io/input"
 	"gioui.org/io/pointer"

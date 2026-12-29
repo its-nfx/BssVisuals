@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"bssvisuals/internal/crafting"
+	"bssflow/internal/crafting"
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"

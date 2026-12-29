@@ -8,13 +8,13 @@ import (
 	"sync"
 	"time"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/appstate"
-	"bssvisuals/internal/hud"
-	"bssvisuals/internal/indicator"
-	"bssvisuals/internal/overlay"
-	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/appearance"
+	"bssflow/internal/appstate"
+	"bssflow/internal/hud"
+	"bssflow/internal/indicator"
+	"bssflow/internal/overlay"
+	"bssflow/internal/roblox"
+	"bssflow/internal/winapi"
 )
 
 const (
@@ -207,7 +207,7 @@ func (c *syncController) SetEnabled(enabled bool) error {
 
 func (c *syncController) setEnabledLocked(enabled bool) error {
 	if c.closed {
-		return fmt.Errorf("BSS Visuals is closing.")
+		return fmt.Errorf("BssFlow is closing.")
 	}
 	if !enabled {
 		if c.game != nil && c.state.Enabled() {

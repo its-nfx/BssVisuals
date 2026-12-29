@@ -3,8 +3,8 @@
 package inventoryscan
 
 import (
-	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/roblox"
+	"bssflow/internal/winapi"
 	"image"
 	"math"
 	"runtime"

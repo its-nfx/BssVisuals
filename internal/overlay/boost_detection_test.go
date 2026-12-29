@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"bssvisuals/internal/inventoryscan"
+	"bssflow/internal/inventoryscan"
 )
 
 func TestBuffDetectionScreenshots(t *testing.T) {

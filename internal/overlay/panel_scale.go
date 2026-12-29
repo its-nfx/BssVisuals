@@ -3,7 +3,7 @@ package overlay
 import (
 	"image"
 
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 )
 
 func scaledBuffSize(size int32, percent int) int32 {

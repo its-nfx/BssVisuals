@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 )
 
 func (s *Session) notifyHUD() {
@@ -73,7 +73,7 @@ func New(top int32, updates chan<- struct{}, builtins map[string]string, configD
 		},
 	}
 
-	// Снимаем заводские настройки до загрузки Current.bssv и библиотеки.
+	// Снимаем заводские настройки до загрузки Current.bssf и библиотеки.
 	defaults := s.snapshotConfig()
 	defaults.Blocks = appearance.DefaultBlocks()
 	if builtins["Photon Bee"] != "" {

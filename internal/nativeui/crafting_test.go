@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/appstate"
+	"bssflow/internal/appearance"
+	"bssflow/internal/appstate"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"

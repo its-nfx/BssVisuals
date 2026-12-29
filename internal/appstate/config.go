@@ -13,11 +13,11 @@ import (
 	"strconv"
 	"strings"
 
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 )
 
 const (
-	profileExtension   = ".bssv"
+	profileExtension   = ".bssf"
 	currentConfigName  = "Current" + profileExtension
 	defaultProfileName = "Default" + profileExtension
 )
@@ -401,7 +401,7 @@ func writeConfigFile(path string, data []byte) error {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(dir, ".bssvisuals-*")
+	file, err := os.CreateTemp(dir, ".bssflow-*")
 	if err != nil {
 		return err
 	}

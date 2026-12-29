@@ -3,7 +3,7 @@ package nativeui
 import (
 	"math"
 
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 	"gioui.org/widget"
 )
 

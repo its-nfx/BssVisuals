@@ -102,12 +102,12 @@ func runTray(ready chan<- trayStart, exit chan<- struct{}) {
 
 	restartName, _ := syscall.UTF16PtrFromString("TaskbarCreated")
 	taskbarCreated, _, _ := registerWindowMessage.Call(uintptr(unsafe.Pointer(restartName)))
-	class, _ := syscall.UTF16PtrFromString("BSSVisualsTray")
+	class, _ := syscall.UTF16PtrFromString("BssFlowTray")
 	instance, _, _ := GetModuleHandleW.Call(0)
 
 	data := notifyIconData{ID: trayIconID, Flags: nifMessage | nifIcon | nifTip, Callback: trayMessage, Icon: icon}
 	data.Size = uint32(unsafe.Sizeof(data))
-	copy(data.Tip[:], syscall.StringToUTF16("BSS Visuals"))
+	copy(data.Tip[:], syscall.StringToUTF16("BssFlow"))
 
 	callback := syscall.NewCallback(func(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
 		switch {
@@ -174,7 +174,7 @@ func trayMenu(window uintptr) uintptr {
 	}
 	defer destroyMenu.Call(menu)
 
-	label, _ := syscall.UTF16PtrFromString("Exit BSS Visuals")
+	label, _ := syscall.UTF16PtrFromString("Exit BssFlow")
 	ok, _, _ := appendMenu.Call(menu, 0, trayExitID, uintptr(unsafe.Pointer(label)))
 	if ok == 0 {
 		return 0

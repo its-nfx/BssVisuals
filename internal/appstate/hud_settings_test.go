@@ -1,7 +1,7 @@
 package appstate
 
 import (
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -27,7 +27,7 @@ func TestHUDScaleOpacity(t *testing.T) {
 	if _, err := session.UpdateHUD(HUDChange{Opacity: new(0), BuffScale: new(137), BuffOpacity: new(45), WatermarkPosition: &appearance.HUDPosition{Custom: true, X: 834, Y: 150, CenterX: true}}); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(configDir, "Current.bssv"))
+	data, err := os.ReadFile(filepath.Join(configDir, "Current.bssf"))
 	if err != nil {
 		t.Fatal(err)
 	}

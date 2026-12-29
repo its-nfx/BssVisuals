@@ -12,9 +12,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/appearance"
+	"bssflow/internal/roblox"
+	"bssflow/internal/winapi"
 	webview2 "github.com/jchv/go-webview2"
 )
 

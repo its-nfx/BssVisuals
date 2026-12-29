@@ -24,9 +24,9 @@ import (
 
 	webview2 "github.com/jchv/go-webview2"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/appearance"
+	"bssflow/internal/roblox"
+	"bssflow/internal/winapi"
 )
 
 //go:embed hud.html buffs.css buffs.js stickers/*.webp
@@ -95,7 +95,7 @@ func Run(opts Options) {
 	// WebView2 создаёт видимое окно до возврата NewWithOptions.
 	// Прячем его отдельным потоком, чтобы не было белого всплеска.
 	foreground, _, _ := winapi.GetForegroundWindow.Call()
-	title := fmt.Sprintf("BSS Visuals HUD (%d)", os.Getpid())
+	title := fmt.Sprintf("BssFlow HUD (%d)", os.Getpid())
 	stopHide, hideDone := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(hideDone)
@@ -121,14 +121,14 @@ func Run(opts Options) {
 	// HTML рассчитывает макет и рисует кадры за экраном. Игру покрывает
 	// отдельное layered-окно, независимое от оконного композитора WebView2.
 	moveOffscreen(uintptr(w.Window()))
-	hwnd := newLayerWindow("BSS Visuals Watermark")
+	hwnd := newLayerWindow("BssFlow Watermark")
 	if hwnd == 0 {
 		fmt.Println("  [hud] native window unavailable")
 		w.Destroy()
 		return
 	}
 	defer winapi.DestroyWindow.Call(hwnd)
-	glow := glowWindow{hwnd: newLayerWindow("BSS Visuals Glow")}
+	glow := glowWindow{hwnd: newLayerWindow("BssFlow Glow")}
 	if glow.hwnd != 0 {
 		defer winapi.DestroyWindow.Call(glow.hwnd)
 	}
@@ -138,7 +138,7 @@ func Run(opts Options) {
 	frameUpdates := make(chan struct{}, 1)
 	var buffs *buffLayer
 	if opts.Buffs != nil {
-		buffWindow := newLayerWindow("BSS Visuals Buff Panel")
+		buffWindow := newLayerWindow("BssFlow Buff Panel")
 		if buffWindow != 0 {
 			defer winapi.DestroyWindow.Call(buffWindow)
 			buffs = &buffLayer{hwnd: buffWindow, source: opts.Buffs}
@@ -192,7 +192,7 @@ func Run(opts Options) {
 
 	// NavigateToString ограничен 2 МБ. Встроенные шрифты загружаем
 	// вместе со страницей из временного локального файла.
-	page, err := os.CreateTemp("", "bssvisuals-hud-*.html")
+	page, err := os.CreateTemp("", "bssflow-hud-*.html")
 	if err != nil {
 		fmt.Println("  [hud] page unavailable")
 		w.Destroy()

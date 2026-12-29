@@ -49,7 +49,7 @@ func TestPopupOutsideClick(t *testing.T) {
 	s.selected = 3
 	s.configsUI.active = true
 	s.configsUI.loaded = true
-	s.configsUI.rows = []configRow{{profile: configProfile{Name: "Test.bssv"}}}
+	s.configsUI.rows = []configRow{{profile: configProfile{Name: "Test.bssf"}}}
 	s.configsUI.rows[0].menu.Click()
 	frame()
 	if s.configsUI.menuIndex != 0 {

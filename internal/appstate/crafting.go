@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"bssvisuals/internal/crafting"
+	"bssflow/internal/crafting"
 )
 
 type InventoryScanner func(context.Context) (map[string]int64, error)

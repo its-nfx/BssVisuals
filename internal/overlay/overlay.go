@@ -7,10 +7,10 @@ import (
 	"syscall"
 	"unsafe"
 
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/winapi"
 )
 
-const className = "BSSVisualsOverlay"
+const className = "BssFlowOverlay"
 
 var (
 	classOnce sync.Once

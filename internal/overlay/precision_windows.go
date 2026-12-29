@@ -14,10 +14,10 @@ import (
 	"time"
 	"unsafe"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/inventoryscan"
-	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/appearance"
+	"bssflow/internal/inventoryscan"
+	"bssflow/internal/roblox"
+	"bssflow/internal/winapi"
 )
 
 //go:embed precision_icon.png
@@ -111,7 +111,7 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 	face, _ := syscall.UTF16PtrFromString("Segoe UI")
 
 	class, _ := syscall.UTF16PtrFromString(className)
-	title, _ := syscall.UTF16PtrFromString("BSS Visuals Precision")
+	title, _ := syscall.UTF16PtrFromString("BssFlow Precision")
 	instance, _, _ := winapi.GetModuleHandleW.Call(0)
 	window, _, _ := winapi.CreateWindowExW.Call(
 		winapi.WS_EX_LAYERED|winapi.WS_EX_TRANSPARENT|winapi.WS_EX_TOPMOST|winapi.WS_EX_TOOLWINDOW|winapi.WS_EX_NOACTIVATE,

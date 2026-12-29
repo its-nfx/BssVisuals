@@ -1,7 +1,7 @@
 package nativeui
 
 import (
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 	"bytes"
 	_ "embed"
 	"fmt"
@@ -104,7 +104,7 @@ func newOverviewState() overviewState {
 		leftArrow: newIcon(icons.NavigationChevronLeft),
 		syncCheck: newIcon(icons.NavigationCheck), syncCross: newIcon(icons.NavigationClose), syncClock: newIcon(icons.ActionSchedule),
 		banner:      widget.Image{Src: discordBannerImage(), Fit: widget.Cover, Position: layout.E},
-		profileName: "Current.bssv",
+		profileName: "Current.bssf",
 	}
 }
 
@@ -214,7 +214,7 @@ func (s *shell) hudControl(gtx layout.Context, interactive bool) layout.Dimensio
 	statusColor := rgb(0xd98282)
 	statusIcon := o.syncCross
 	canToggle := true
-	description := "Connect BSS Visuals to Roblox"
+	description := "Connect BssFlow to Roblox"
 	if !o.info.Started.IsZero() {
 		connected = "Detected"
 		statusColor = rgb(0x7edd99)
@@ -480,7 +480,7 @@ func (s *shell) discordCard(gtx layout.Context, interactive bool) layout.Dimensi
 		gtx.Constraints.Min.X = 0
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return s.label(gtx, "BSS Visuals on Discord", 16, font.Bold, black.text)
+				return s.label(gtx, "BssFlow on Discord", 16, font.Bold, black.text)
 			}), gap(6),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				description := "Share setups and follow development."

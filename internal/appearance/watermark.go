@@ -1,6 +1,6 @@
 package appearance
 
-const WatermarkText = "Bss Visuals"
+const WatermarkText = "BssFlow"
 const DefaultWatermarkTop = 100
 
 const (

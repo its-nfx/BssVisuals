@@ -68,7 +68,7 @@ func (s *Session) ExportProfile(name string) ([]byte, error) {
 	path := s.currentPath()
 	if name != "" {
 		if !validProfileName(name) {
-			return nil, fmt.Errorf("Choose a valid BSSV profile name.")
+			return nil, fmt.Errorf("Choose a valid BSSF profile name.")
 		}
 		path = filepath.Join(s.profilesDir(), name)
 	}
@@ -86,17 +86,22 @@ func (s *Session) ExportProfile(name string) ([]byte, error) {
 	return data, nil
 }
 func (s *Session) ImportProfile(name string, data []byte) error {
+	legacy := strings.EqualFold(filepath.Ext(name), legacyExtension)
+	name = upgradeProfileName(name)
 	if s == nil || s.configDir == "" {
 		return fmt.Errorf("Profiles folder is unavailable.")
 	}
 	if !validProfileName(name) {
-		return fmt.Errorf("Choose a valid BSSV profile name.")
+		return fmt.Errorf("Choose a valid BSSF profile name.")
 	}
 	if len(data) > 64<<10 {
 		return fmt.Errorf("Profile file is missing or invalid.")
 	}
+	if legacy {
+		data = upgradeLegacySettings(data)
+	}
 	if _, err := decodeConfig(data); err != nil {
-		return fmt.Errorf("This file is not a supported BSS Visuals profile.")
+		return fmt.Errorf("This file is not a supported BssFlow profile.")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -116,7 +121,7 @@ func (s *Session) LoadProfile(name string) error {
 		return fmt.Errorf("Profiles folder is unavailable.")
 	}
 	if !validProfileName(name) {
-		return fmt.Errorf("Choose a valid BSSV profile name.")
+		return fmt.Errorf("Choose a valid BSSF profile name.")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -131,7 +136,7 @@ func (s *Session) LoadProfile(name string) error {
 	}
 	config, err := decodeConfig(data)
 	if err != nil {
-		return fmt.Errorf("This file is not a supported BSS Visuals profile.")
+		return fmt.Errorf("This file is not a supported BssFlow profile.")
 	}
 	previous, previousPin, previousProfile := s.watermark, s.pinnedImage, s.activeProfile
 	s.applyAppearance(config)
@@ -150,7 +155,7 @@ func (s *Session) EditProfile(action, name, newName string) error {
 		return fmt.Errorf("Profiles folder is unavailable.")
 	}
 	if !validProfileName(name) {
-		return fmt.Errorf("Choose a valid BSSV profile name.")
+		return fmt.Errorf("Choose a valid BSSF profile name.")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

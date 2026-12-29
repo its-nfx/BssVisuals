@@ -334,6 +334,8 @@ func moveArea(gtx layout.Context, width, height int) layout.Dimensions {
 }
 
 func (s *shell) brand(gtx layout.Context) layout.Dimensions {
+	// Короткое имя BssFlow не должно сужать меню инструментов.
+	gtx.Constraints.Min.X = min(gtx.Constraints.Max.X, gtx.Dp(sectionSidebarWidth)-gtx.Dp(16)-gtx.Dp(14)-1)
 	var decorations widget.Decorations
 	return decorations.LayoutMove(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -346,7 +348,7 @@ func (s *shell) brand(gtx layout.Context) layout.Dimensions {
 				return s.logo.Layout(gtx)
 			}), gap(9),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return s.label(gtx, "BSS Visuals", 19, font.Bold, black.text)
+				return s.label(gtx, "BssFlow", 19, font.Bold, black.text)
 			}),
 		)
 	})

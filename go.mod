@@ -1,4 +1,4 @@
-module bssvisuals
+module bssflow
 
 go 1.26
 

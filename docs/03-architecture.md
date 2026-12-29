@@ -3,7 +3,7 @@
 ## Общая схема
 
 ```text
-cmd/bssvisuals/main.go (Windows GUI subsystem)
+cmd/bssflow/main.go (Windows GUI subsystem)
   ├─ DPI awareness / appstate.New / winapi.StartTray
   ├─ nativeui.Window.Open (Gio + Debug Panel)
   └─ syncController
@@ -25,7 +25,7 @@ Gio запускается независимо от наличия Roblox. Пр
 
 | Пакет | Ответственность |
 |---|---|
-| `cmd/bssvisuals` | Точка входа, флаги, запуск UI/оверлеев, watchdog и выход |
+| `cmd/bssflow` | Точка входа, флаги, запуск UI/оверлеев, watchdog и выход |
 | `internal/roblox` | Поиск окна Roblox, фокус/restore, клиентский прямоугольник, PID |
 | `internal/appstate` | Состояние, конфиги, профили и библиотека изображений |
 | `internal/nativeui` | Основное окно Gio и Debug Panel в том же процессе, отдельные циклы событий, верхняя навигация, Overview, редакторы Watermark, Buff Panel, HUD Editor и предварительные экраны |
@@ -33,7 +33,7 @@ Gio запускается независимо от наличия Roblox. Пр
 Overview получает начало сеанса из настроек сеанса и время последнего сохранения
 инвентаря через `Session.InventorySavedAt`. Пока Overview видим, данные
 обновляются раз в секунду. Состояние Roblox Sync поступает из общего контроллера, текущая карточка Update Log хранится в окне Gio.
-Счётчики Frequently Used хранятся в одном файле `%APPDATA%\BssVisuals\Usage.json`.
+Счётчики Frequently Used хранятся в одном файле `%APPDATA%\BssFlow\Usage.json`.
 Gio передаёт сведения об открытии раздела напрямую в `Session.RecordFeatureUse`.
 Снимок счётчиков
 используется для выбора четырёх популярных функций, запись сериализуется
@@ -86,7 +86,7 @@ Properties, переключатели и нативный предпросмо�
 темы. Выбор сохраняется через `Session.UpdateHUD`; при `BSS Style` список
 акцента недоступен.
 `internal/nativeui/configs.go` реализует вкладку `Configs` Gio: профили
-`.bssv`, активный профиль, поиск, создание, загрузку, сохранение,
+`.bssf`, активный профиль, поиск, создание, загрузку, сохранение,
 переименование, удаление и импорт/экспорт через системные диалоги
 `internal/winapi/file_dialog_windows.go`. Метаданные и содержимое профилей
 обрабатывают методы `Profiles`, `ExportProfile` и `ImportProfile` в `internal/appstate/profiles.go`.
@@ -101,7 +101,7 @@ Properties, переключатели и нативный предпросмо�
 ## Последовательность запуска
 
 1. `flag.Parse`, `--version`, DPI awareness; демо-режимы выполняются отдельно.
-2. `appstate.New` загружает профиль до поиска Roblox. Gio получает указатель на сеанс без запуска HTTP-сервера. `nativeui.Window.Open` открывает Gio и Debug Panel без запуска браузера. Сборка использует `-H windowsgui`.
+2. `appstate.PrepareUserConfigDir` при первом запуске готовит копию данных BssVisuals во временной папке и переименовывает её в BssFlow только после успешного копирования. `appstate.New` загружает профиль до поиска Roblox. Gio получает указатель на сеанс без запуска HTTP-сервера. `nativeui.Window.Open` открывает Gio и Debug Panel без запуска браузера. Сборка использует `-H windowsgui`.
 3. `syncController` проверяет HWND каждые 500 мс. При отсутствии игры выполняет `roblox.Find` с этим интервалом, при наличии — раз в 15 секунд. Один постоянный callback EnumWindows и callbacks оконных событий используются повторно.
 4. Gio читает `State` и вызывает `SetEnabled`. Auto Sync использует тот же переход в `SyncConnecting` после двух подтверждений от `inventoryscan.DetectBSS`. Захват верхней центральной полосы до 1240×120 px выполняется без блокировки контроллера. Изображения не сохраняются. Оба режима запускают одну отменяемую сессию `runGameOverlays`.
 5. Первый кадр HUD вызывает `OnReady`. Состояние меняется на `SyncActive`, `Session.SetSessionStarted` начинает отсчёт. Фокус текущего приложения восстанавливается после создания WebView2, а HUD виден только при foreground Roblox.
@@ -110,7 +110,7 @@ Properties, переключатели и нативный предпросмо�
 ## HUD: WebView2
 
 Страница HUD со встроенными шрифтами записывается во временный
-`bssvisuals-hud-*.html` и открывается через локальный `file:` URL.
+`bssflow-hud-*.html` и открывается через локальный `file:` URL.
 Это позволяет загрузить страницу размером больше ограничения 2 МБ у
 `NavigateToString`. После штатного закрытия HUD временный файл удаляется.
 
@@ -125,7 +125,7 @@ Properties, переключатели и нативный предпросмо�
    - готовит WebView2-страницу; выбранный стикер и состав блоков поступают из
      актуального состояния сеанса.
 4. Запускает `hideWhileLoading` — горутину, которая каждые 10 мс ищет окно с
-   заголовком `BSS Visuals HUD (<PID>)` этого процесса и уводит его в `(-32000, -32000)`. Скрывать
+   заголовком `BssFlow HUD (<PID>)` этого процесса и уводит его в `(-32000, -32000)`. Скрывать
    родителя нельзя: WebView2 перестаёт рендерить.
 5. `webview2.NewWithOptions` создаёт окно 1×1. Оно остаётся за экраном
    и рассчитывает макет и шрифты. На экран выводится отдельное layered-окно.
@@ -237,7 +237,7 @@ Mother Bear и Science Bear используют отдельные цветов
 `indicator.Run`:
 
 1. `runtime.LockOSThread()`.
-2. `ensureClass()` — регистрирует класс `BSSVisualsIndicator` с `DefWindowProcW`.
+2. `ensureClass()` — регистрирует класс `BssFlowIndicator` с `DefWindowProcW`.
 3. Создаёт screen DC, memory DC и 32-битную top-down DIB `10×10`.
 4. `drawDot` пишет премультиплицированный BGRA:
    - внешний радиус 5 px, внутренний 3.4 px;
@@ -370,11 +370,12 @@ Buff:   x = client.X + buffPosition.X * client.W / 1920
 ## Файловая карта
 
 ```text
-cmd/bssvisuals/main.go                 вход, флаги, запуск
+cmd/bssflow/main.go                 вход, флаги, запуск
 internal/roblox/roblox.go              Find/Focus/ClientRect/PID
 internal/appstate/session.go           состояние HUD и сеанса Gio
 internal/appstate/crafting.go          сканирование и сохранение инвентаря
-internal/appstate/config.go               Current.bssv, профили и каталог изображений
+internal/appstate/migration.go            перенос старых данных BssVisuals при первом запуске
+internal/appstate/config.go               Current.bssf, профили и каталог изображений
 internal/nativeui/crafting.go          расчёт через crafting.Calculate, инвентарь и сканер через appstate.Session
 internal/nativeui/crafting_layout.go   страница Gio, выбор рецепта и редактор инвентаря
 internal/crafting/catalog.go            каталог, пример инвентаря и расчёт

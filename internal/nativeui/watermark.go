@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/appstate"
+	"bssflow/internal/appearance"
+	"bssflow/internal/appstate"
 	"gioui.org/gesture"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"

@@ -8,9 +8,9 @@ import (
 	"time"
 	"unsafe"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/appearance"
+	"bssflow/internal/roblox"
+	"bssflow/internal/winapi"
 )
 
 const glowSpread = appearance.GlowSpread

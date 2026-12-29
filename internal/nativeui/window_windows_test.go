@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"bssvisuals/internal/appstate"
-	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/appstate"
+	"bssflow/internal/roblox"
+	"bssflow/internal/winapi"
 	"gioui.org/app"
 )
 

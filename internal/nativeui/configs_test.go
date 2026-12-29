@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"bssvisuals/internal/appstate"
+	"bssflow/internal/appstate"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -69,7 +69,7 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 	e := &s.configsUI
 	s.overviewUI.info.ProfileName = settings.ProfileName
 	frame()
-	if len(e.rows) != 1 || e.rows[0].profile.Name != "Default.bssv" || !e.rows[0].profile.Active {
+	if len(e.rows) != 1 || e.rows[0].profile.Name != "Default.bssf" || !e.rows[0].profile.Active {
 		t.Fatalf("initial profile rows = %+v", e.rows)
 	}
 	row := func(name string) *configRow {
@@ -82,7 +82,7 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 		return nil
 	}
 
-	s.overviewUI.info.ProfileName = func() string { return "Current.bssv" }
+	s.overviewUI.info.ProfileName = func() string { return "Current.bssf" }
 	gtx.Now = gtx.Now.Add(time.Second)
 	frame()
 	if !e.unsaved {
@@ -102,49 +102,49 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 	e.newName.SetText("Farm")
 	e.createButton.Click()
 	frame()
-	if r := row("Farm.bssv"); r == nil || r.profile.Active {
+	if r := row("Farm.bssf"); r == nil || r.profile.Active {
 		t.Fatalf("created profile rows = %+v", e.rows)
 	}
-	if settings.ProfileName() != "Default.bssv" {
-		t.Fatalf("active profile = %q, want Default.bssv", settings.ProfileName())
+	if settings.ProfileName() != "Default.bssf" {
+		t.Fatalf("active profile = %q, want Default.bssf", settings.ProfileName())
 	}
 	if e.newOpen || e.newName.Text() != "" {
 		t.Fatal("New profile form did not close after create")
 	}
 
-	r := row("Default.bssv")
+	r := row("Default.bssf")
 	if r == nil {
 		t.Fatal("Default profile disappeared")
 	}
 	r.load.Click()
 	frame()
-	if settings.ProfileName() != "Default.bssv" || !row("Default.bssv").profile.Active {
+	if settings.ProfileName() != "Default.bssf" || !row("Default.bssf").profile.Active {
 		t.Fatalf("loaded profile = %q, rows = %+v", settings.ProfileName(), e.rows)
 	}
 
-	r = row("Farm.bssv")
+	r = row("Farm.bssf")
 	r.menu.Click()
 	frame()
-	if e.menuIndex != e.indexOf("Farm.bssv") {
+	if e.menuIndex != e.indexOf("Farm.bssf") {
 		t.Fatalf("menu index = %d", e.menuIndex)
 	}
 	r.rename.Click()
 	frame()
-	if e.indexOf(e.renameName.Text()+".bssv") < 0 {
+	if e.indexOf(e.renameName.Text()+".bssf") < 0 {
 		t.Fatalf("rename editor = %q", e.renameName.Text())
 	}
-	e.renameName.SetText("Red.bssv")
+	e.renameName.SetText("Red.bssf")
 	r.renameSave.Click()
 	frame()
-	if row("Farm.bssv") != nil || row("Red.bssv") == nil {
+	if row("Farm.bssf") != nil || row("Red.bssf") == nil {
 		t.Fatalf("renamed rows = %+v", e.rows)
 	}
 
-	r = row("Red.bssv")
+	r = row("Red.bssf")
 	r.load.Click()
 	frame()
-	r = row("Red.bssv")
-	if !r.profile.Active || e.indexOf("Red.bssv") != 0 {
+	r = row("Red.bssf")
+	if !r.profile.Active || e.indexOf("Red.bssf") != 0 {
 		t.Fatal("loaded profile must be first")
 	}
 	before := settings.Watermark()
@@ -152,29 +152,29 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 	frame()
 	r.deleteButton.Click()
 	frame()
-	if e.deleteIndex != e.indexOf("Red.bssv") {
+	if e.deleteIndex != e.indexOf("Red.bssf") {
 		t.Fatalf("delete confirm index = %d", e.deleteIndex)
 	}
 	r.confirmDelete.Click()
 	frame()
-	if settings.ProfileName() != "Current.bssv" || !reflect.DeepEqual(settings.Watermark(), before) {
+	if settings.ProfileName() != "Current.bssf" || !reflect.DeepEqual(settings.Watermark(), before) {
 		t.Fatal("deleting an active profile must keep the current HUD")
 	}
-	if row("Red.bssv") != nil {
+	if row("Red.bssf") != nil {
 		t.Fatalf("deleted profile remains: %+v", e.rows)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "Profiles", "Red.bssv")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "Profiles", "Red.bssf")); !os.IsNotExist(err) {
 		t.Fatalf("deleted profile file remains: %v", err)
 	}
 
 	e.newButton.Click()
 	frame()
-	e.newName.SetText("main.bssv")
+	e.newName.SetText("main.bssf")
 	e.createButton.Click()
 	frame()
 	e.newButton.Click()
 	frame()
-	e.newName.SetText("nFix.bssv")
+	e.newName.SetText("nFix.bssf")
 	e.createButton.Click()
 	frame()
 	if len(e.visibleRows()) != 3 {
@@ -182,7 +182,7 @@ func TestConfigsEditorSharedProfiles(t *testing.T) {
 	}
 	e.search.SetText("main")
 	frame()
-	if visible := e.visibleRows(); len(visible) != 1 || visible[0].profile.Name != "main.bssv" {
+	if visible := e.visibleRows(); len(visible) != 1 || visible[0].profile.Name != "main.bssf" {
 		t.Fatalf("search rows = %+v", visible)
 	}
 	e.search.SetText("")
@@ -198,7 +198,7 @@ func TestConfigsImportExport(t *testing.T) {
 
 	Dir := t.TempDir()
 	source := filepath.Join(Dir, "External.bssv")
-	data, err := os.ReadFile(filepath.Join(dir, "Profiles", "Default.bssv"))
+	data, err := os.ReadFile(filepath.Join(dir, "Profiles", "Default.bssf"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,14 +251,14 @@ func TestConfigsImportExport(t *testing.T) {
 	s.configsUI.importButton.Click()
 	frame()
 	waitInvalidate()
-	if e.indexOf("External.bssv") < 0 {
+	if e.indexOf("External.bssf") < 0 {
 		t.Fatalf("imported profile missing: %+v status=%q", e.rows, e.status)
 	}
-	if settings.ProfileName() == "External.bssv" {
+	if settings.ProfileName() == "External.bssf" {
 		t.Fatal("import must not load the profile")
 	}
 
-	exported := filepath.Join(Dir, "Export.bssv")
+	exported := filepath.Join(Dir, "Export.bssf")
 	gotDefault := ""
 	s.configsUI.chooseExport = func(name string) (string, error) {
 		gotDefault = name
@@ -267,8 +267,8 @@ func TestConfigsImportExport(t *testing.T) {
 	s.configsUI.exportButton.Click()
 	frame()
 	waitInvalidate()
-	if gotDefault != "Default.bssv" {
-		t.Fatalf("export default name = %q, want Default.bssv", gotDefault)
+	if gotDefault != "Default.bssf" {
+		t.Fatalf("export default name = %q, want Default.bssf", gotDefault)
 	}
 	out, err := os.ReadFile(exported)
 	if err != nil || !strings.Contains(string(out), `"text"`) {

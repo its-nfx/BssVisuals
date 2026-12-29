@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"bssvisuals/internal/appstate"
+	"bssflow/internal/appstate"
 	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
@@ -81,15 +81,15 @@ func normalizeProfileName(value string) string {
 	if name == "" {
 		return ""
 	}
-	if !strings.HasSuffix(strings.ToLower(name), ".bssv") {
-		name += ".bssv"
+	if !strings.HasSuffix(strings.ToLower(name), ".bssf") {
+		name += ".bssf"
 	}
 	return name
 }
 
 func profileBaseName(name string) string {
-	if len(name) > len(".bssv") && strings.EqualFold(filepath.Ext(name), ".bssv") {
-		return name[:len(name)-len(".bssv")]
+	if len(name) > len(".bssf") && strings.EqualFold(filepath.Ext(name), ".bssf") {
+		return name[:len(name)-len(".bssf")]
 	}
 	return name
 }
@@ -159,7 +159,7 @@ func (s *shell) updateConfigs(gtx layout.Context) {
 		}
 		if !gtx.Now.Before(e.nextCheck) {
 			name := e.activeName()
-			e.unsaved = name != "" && read() == "Current.bssv"
+			e.unsaved = name != "" && read() == "Current.bssf"
 			e.nextCheck = gtx.Now.Add(time.Second)
 		}
 		gtx.Execute(op.InvalidateCmd{At: e.nextCheck})
@@ -382,7 +382,7 @@ func (s *shell) startConfigExport(gtx layout.Context, name string) {
 	choose, invalidate := e.chooseExport, e.invalidate
 	defaultName := name
 	if defaultName == "" {
-		defaultName = "Current.bssv"
+		defaultName = "Current.bssf"
 	}
 	done := make(chan configFileResult, 1)
 	e.exportResult = done
@@ -416,8 +416,8 @@ func (s *shell) pollConfigFiles(gtx layout.Context) {
 				e.status = result.err.Error()
 			} else if result.path != "" {
 				name := filepath.Base(result.path)
-				if !strings.HasSuffix(strings.ToLower(name), ".bssv") {
-					name += ".bssv"
+				if !strings.EqualFold(filepath.Ext(name), ".bssv") {
+					name = normalizeProfileName(name)
 				}
 				if err := s.watermarkUI.connection.ImportProfile(name, result.data); err != nil {
 					e.status = err.Error()

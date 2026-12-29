@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"unsafe"
 
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/winapi"
 )
 
 // Rect — клиентская область окна в экранных координатах.

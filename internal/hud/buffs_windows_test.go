@@ -9,7 +9,7 @@ import (
 	"image/png"
 	"testing"
 
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 )
 
 func TestBuffSourceAndFrames(t *testing.T) {

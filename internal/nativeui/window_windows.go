@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"bssvisuals/internal/appstate"
-	"bssvisuals/internal/overlay"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/appstate"
+	"bssflow/internal/overlay"
+	"bssflow/internal/winapi"
 
 	"gioui.org/app"
 	"gioui.org/io/system"
@@ -162,7 +162,7 @@ func (w *Window) run(window *app.Window) {
 			tester.Invalidate()
 		}
 	}()
-	window.Option(app.Title("BSS Visuals · Native UI (Beta)"), app.Size(1040, 620),
+	window.Option(app.Title("BssFlow · Native UI (Beta)"), app.Size(1040, 620),
 		app.MinSize(nativeMinWidth, 480), app.Decorated(false))
 	ui := newShell(w.logo)
 	ui.openDebugPanel = w.openDebugPanel
@@ -246,7 +246,7 @@ func (w *Window) runTester(window *app.Window) {
 		w.tester = nil
 		w.mu.Unlock()
 	}()
-	window.Option(app.Title("BSS Visuals · Debug Panel"), app.Size(380, 780), app.MinSize(340, 400))
+	window.Option(app.Title("BssFlow · Debug Panel"), app.Size(380, 780), app.MinSize(340, 400))
 	w.mu.Lock()
 	debug := newDebugPanel(w.choice, w.motion)
 	w.mu.Unlock()

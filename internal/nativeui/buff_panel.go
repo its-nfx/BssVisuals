@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/appstate"
+	"bssflow/internal/appearance"
+	"bssflow/internal/appstate"
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"

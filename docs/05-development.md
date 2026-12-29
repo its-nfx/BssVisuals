@@ -3,10 +3,10 @@
 ## Карта репозитория (только проект)
 
 ```text
-cmd/bssvisuals/main.go                 вход, флаги, запуск
+cmd/bssflow/main.go                 вход, флаги, запуск
 internal/roblox/roblox.go              Find/Focus/ClientRect/PID
 internal/appstate/session.go           состояние HUD и сеанса Gio
-internal/appstate/config.go               Current.bssv, профили и библиотека
+internal/appstate/config.go               Current.bssf, профили и библиотека
 internal/nativeui/window_windows.go    обнаружение окна Gio и цикл событий
 internal/nativeui/shell.go              тема Black, шапка и навигация Gio
 internal/nativeui/pages.go              Overview и предварительные экраны
@@ -36,13 +36,13 @@ git status --short
 git log -1 --oneline
 
 # правки...
-gofmt -w .\cmd\bssvisuals\main.go .\internal\indicator\indicator.go
+gofmt -w .\cmd\bssflow\main.go .\internal\indicator\indicator.go
 go vet ./...
 
 $env:CGO_ENABLED="0"
-go build -trimpath -ldflags "-s -w -H windowsgui" -o BssVisuals.exe ./cmd/bssvisuals
+go build -trimpath -ldflags "-s -w -H windowsgui" -o BssFlow.exe ./cmd/bssflow
 
-.\BssVisuals.exe --version
+.\BssFlow.exe --version
 ```
 
 Правила коммитов и Definition of Done — в [`../AGENTS.md`](../AGENTS.md).
@@ -59,13 +59,13 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o BssVisuals.exe ./cmd/bssvis
   (`CreateRoundRectRgn(..., 12, 12)` = радиус 6). Иначе угол будет обрезан
   иначе, чем в CSS.
 - Проверь, что текст не обрезается при `286×38` и при новых размерах.
-- Проверка: `.\BssVisuals.exe --hud-demo` (10 секунд).
+- Проверка: `.\BssFlow.exe --hud-demo` (10 секунд).
 - После изменения размеров/отступов обнови `docs/04-behavior-spec.md` и
   быстрые факты в `docs/README.md`.
 
 ### HUD: позиция и размер
 
-Файл: `cmd/bssvisuals/main.go`, флаг:
+Файл: `cmd/bssflow/main.go`, флаг:
 
 ```go
 hudTop := flag.Int("hud-top", appearance.DefaultWatermarkTop, "watermark top offset in px from the Roblox client top")
@@ -91,7 +91,7 @@ hudTop := flag.Int("hud-top", appearance.DefaultWatermarkTop, "watermark top off
 
 - `//go:embed hud.html stickers/*.webp` подхватывает все WebP.
 - Пользователь выбирает одну картинку из встроенной или пользовательской
-  библиотеки; загрузки копируются в `%APPDATA%\BssVisuals\library`.
+  библиотеки; загрузки копируются в `%APPDATA%\BssFlow\library`.
 - Если картинка не выбрана или недоступна, HUD может показывать текстовую
   ватермарку без изображения.
 - Держи картинки маленькими; они попадают в бинарник.
@@ -105,7 +105,7 @@ hudTop := flag.Int("hud-top", appearance.DefaultWatermarkTop, "watermark top off
 - `dotSize = 10`, `margin = 10` — окно и отступ.
 - Цвет в `drawDot`: `yellowR/G/B` (`#FFD23F`).
 - Толщина обводки: `innerR := outerR - 1.6`.
-- Проверка: `.\BssVisuals.exe --demo`; снять правый верхний угол экрана.
+- Проверка: `.\BssFlow.exe --demo`; снять правый верхний угол экрана.
 - Обнови `docs/04` и `docs/03`.
 
 ### Фокус HUD/точки
@@ -188,7 +188,7 @@ $p = New-Object W+POINT; [W]::ClientToScreen($h, [ref]$p) | Out-Null
 
 Для скриншота области используй `System.Drawing.Bitmap` + `Graphics.CopyFromScreen`.
 После теста закрой приложение из Gio или через Photon Bee в трее и проверь
-`Get-Process BssVisuals`.
+`Get-Process BssFlow`.
 
 ## Подводные камни
 
@@ -222,7 +222,7 @@ $p = New-Object W+POINT; [W]::ClientToScreen($h, [ref]$p) | Out-Null
     клиентской области. Не делай снимок, когда Roblox не foreground.
 14. **Roblox Sync.** Контроллер проверяет `IsWindow`, закрытие игры останавливает сессию. Не добавляй авто-реконнект без задачи.
 15. **Запуск без консоли.** GUI-сборка использует `-H windowsgui`; `--version` проверяй через конвейер PowerShell.
-16. **Артефакты.** `BssVisuals.exe`, `dist/`, логи, `.opencode/` не коммитить.
+16. **Артефакты.** `BssFlow.exe`, `dist/`, логи, `.opencode/` не коммитить.
 
 ## Обновление документации
 

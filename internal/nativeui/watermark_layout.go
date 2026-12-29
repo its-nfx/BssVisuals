@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/font/opentype"

@@ -26,10 +26,10 @@ Buff Panel может работать через сохранённый рез�
 ```powershell
 $env:CGO_ENABLED="0"
 New-Item -ItemType Directory -Force -Path dist | Out-Null
-go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/BssVisuals.exe ./cmd/bssvisuals
+go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/BssFlow.exe ./cmd/bssflow
 ```
 
-Результат — `dist/BssVisuals.exe`. Папка `dist/` исключена из Git.
+Результат — `dist/BssFlow.exe`. Папка `dist/` исключена из Git.
 
 Если зависимости ещё не скачаны:
 
@@ -40,15 +40,15 @@ go mod download
 ## Проверки перед коммитом
 
 ```powershell
-gofmt -w .\cmd\bssvisuals\main.go .\internal\...   # только изменённые .go
+gofmt -w .\cmd\bssflow\main.go .\internal\...   # только изменённые .go
 go vet ./...
-.\dist\BssVisuals.exe --version | Out-String
+.\dist\BssFlow.exe --version | Out-String
 ```
 
 `--version` должен вывести:
 
 ```text
-BSS Visuals 0.1.0
+BssFlow 0.1.0
 ```
 
 В проекте есть unit-тесты отдельных функций. Визуальные изменения и работу
@@ -70,8 +70,8 @@ Tools и возврат в Overview работают.
 из Google Fonts в виде статических WOFF; их лицензии SIL OFL находятся в
 `internal/nativeui/fonts` и включены в бинарник.
 
-После выбора Geist (`600`) проверена геометрия навигации при
-масштабе 100%: неподвижные элементы шапки занимают `855 dp` при минимальной
+После переименования в BssFlow проверена геометрия навигации с Geist (`600`) при
+масштабе 100%: неподвижные элементы шапки занимают `795 dp` при минимальной
 ширине окна `900 dp`. Остальные сочетания шрифтов и весов Debug Panel также
 помещаются при этой ширине.
 
@@ -100,7 +100,9 @@ Tools и возврат в Overview работают.
 ранжирование функций и отклонение запросов с чужого origin.
 Анимация переключателя Overview проверена с линейной кривой в кадре на 60 мс:
 прогресс составляет 0.5, смена направления непрерывна.
-Формат `.bssv` проверен на создании, сохранении, переименовании и загрузке
+Перенос из BssVisuals проверен в отдельном временном каталоге с копией данных. Загружены оба профиля, три изображения, 39 позиций инвентаря и шесть счётчиков. При повторном запуске профили и библиотека сохранились. Отдельный тест проверяет, что журналы в новый каталог не копируются и удалённые профили не возвращаются.
+
+Формат `.bssf` проверен на создании, сохранении, переименовании и загрузке
 профилей, переносе старого `Current.json` и сохранённых JSON-профилей,
 конфликтах имён и повторном запуске. Содержимое JSON при переносе сохраняется.
 Боковые меню Visuals и Tools проверены offscreen при масштабе 100% и окне
@@ -134,7 +136,7 @@ Roblox Sync проверен тестами переходов состояни�
 |---|---|---|
 | `--fast` | `false` | Совместимость со старыми командами запуска |
 | `--plain` | `false` | Совместимость со старыми командами запуска |
-| `--version` | — | Печатает `BSS Visuals 0.1.0` и выходит |
+| `--version` | — | Печатает `BssFlow 0.1.0` и выходит |
 | `--demo` | `false` | Показывает точку на первичном экране 10 секунд; Roblox/WebView2 не нужны |
 | `--hud-demo` | `false` | Показывает HUD на первичном экране 10 секунд; нужен WebView2 |
 | `--hud-top` | `100` | Начальное положение ватермарки по Y в физических px (в демо — от верха экрана). Позиция из профиля или HUD editor имеет приоритет |
@@ -145,7 +147,7 @@ Roblox Sync проверен тестами переходов состояни�
 ## Обычный запуск
 
 ```powershell
-.\dist\BssVisuals.exe
+.\dist\BssFlow.exe
 ```
 
 ### Что происходит
@@ -171,7 +173,7 @@ Roblox Sync проверен тестами переходов состояни�
 ### Точка
 
 ```powershell
-.\dist\BssVisuals.exe --demo
+.\dist\BssFlow.exe --demo
 ```
 
 Показывает точку `10×10` в правом верхнем углу **первичного экрана** с отступом
@@ -182,8 +184,8 @@ WebView2. В maximized-окне точка может оказаться пов�
 ### HUD
 
 ```powershell
-.\dist\BssVisuals.exe --hud-demo
-.\dist\BssVisuals.exe --hud-demo --hud-top 58
+.\dist\BssFlow.exe --hud-demo
+.\dist\BssFlow.exe --hud-demo --hud-top 58
 ```
 
 Показывает HUD по центру первичного экрана на 10 секунд. Верх — `--hud-top`
@@ -193,9 +195,9 @@ WebView2. В maximized-окне точка может оказаться пов�
 ## Как проверять визуальные изменения
 
 1. Собери бинарник.
-2. Для точки: `.\dist\BssVisuals.exe --demo`, снять правый верхний угол экрана.
-3. Для HUD: `.\dist\BssVisuals.exe --hud-demo`, снять область HUD.
-4. Для реального сценария: запустить Roblox, затем `.\dist\BssVisuals.exe --fast`.
+2. Для точки: `.\dist\BssFlow.exe --demo`, снять правый верхний угол экрана.
+3. Для HUD: `.\dist\BssFlow.exe --hud-demo`, снять область HUD.
+4. Для реального сценария: запустить Roblox, затем `.\dist\BssFlow.exe --fast`.
    Проверить:
    - точка в правом верхнем углу **клиентской области игры**;
    - Watermark и Buff Panel находятся в местах из `Visuals → HUD`;
@@ -213,7 +215,7 @@ WebView2. В maximized-окне точка может оказаться пов�
    убедись, что процессов не осталось:
 
 ```powershell
-Get-Process BssVisuals -ErrorAction SilentlyContinue
+Get-Process BssFlow -ErrorAction SilentlyContinue
 ```
 
 Для точных координат можно получить клиентскую область Roblox через

@@ -3,7 +3,7 @@ package overlay
 import (
 	"slices"
 
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 )
 
 const (

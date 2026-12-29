@@ -5,17 +5,16 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"time"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/appstate"
-	"bssvisuals/internal/hud"
-	"bssvisuals/internal/indicator"
-	"bssvisuals/internal/inventoryscan"
-	"bssvisuals/internal/nativeui"
-	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/appearance"
+	"bssflow/internal/appstate"
+	"bssflow/internal/hud"
+	"bssflow/internal/indicator"
+	"bssflow/internal/inventoryscan"
+	"bssflow/internal/nativeui"
+	"bssflow/internal/roblox"
+	"bssflow/internal/winapi"
 	"gioui.org/app"
 )
 
@@ -39,7 +38,7 @@ func run() {
 	flag.Parse()
 
 	if *showVersion {
-		fmt.Println("BSS Visuals", version)
+		fmt.Println("BssFlow", version)
 		return
 	}
 
@@ -57,8 +56,8 @@ func run() {
 
 	configDir := ""
 	if dir, err := os.UserConfigDir(); err == nil {
-		configDir = filepath.Join(dir, "BssVisuals")
-		if err := appstate.PrepareConfigDir(configDir); err != nil {
+		configDir, err = appstate.PrepareUserConfigDir(dir)
+		if err != nil {
 			fmt.Printf("  [appstate] configuration folder unavailable: %v\n", err)
 			configDir = ""
 		}

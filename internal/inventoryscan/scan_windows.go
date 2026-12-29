@@ -11,8 +11,8 @@ import (
 	"time"
 	"unsafe"
 
-	"bssvisuals/internal/roblox"
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/roblox"
+	"bssflow/internal/winapi"
 )
 
 // Scan работает с видимой панелью инвентаря в одном окне Roblox.

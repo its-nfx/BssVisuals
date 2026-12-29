@@ -1,7 +1,7 @@
 package appstate
 
 import (
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 	"bytes"
 	"encoding/json"
 	"os"
@@ -34,7 +34,7 @@ func TestAutoSyncSetting(t *testing.T) {
 	}
 }
 
-func TestBSSVConfigMigration(t *testing.T) {
+func TestBSSFConfigMigration(t *testing.T) {
 	dir := t.TempDir()
 	start := func() *Session {
 		t.Helper()
@@ -44,9 +44,9 @@ func TestBSSVConfigMigration(t *testing.T) {
 	}
 	start()
 
-	current := filepath.Join(dir, "Current.bssv")
+	current := filepath.Join(dir, "Current.bssf")
 	profiles := filepath.Join(dir, "Profiles")
-	defaultPath := filepath.Join(profiles, "Default.bssv")
+	defaultPath := filepath.Join(profiles, "Default.bssf")
 	data, err := os.ReadFile(current)
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestBSSVConfigMigration(t *testing.T) {
 	}
 	// Два одноимённых профиля должны сохраниться с разными именами.
 	for name, content := range map[string][]byte{
-		"Farm.bssv": data, "Farm.json": legacyData, "notes.json": []byte(`{"note":"keep"}`),
+		"Farm.bssf": data, "Farm.json": legacyData, "notes.json": []byte(`{"note":"keep"}`),
 	} {
 		if err := os.WriteFile(filepath.Join(profiles, name), content, 0600); err != nil {
 			t.Fatal(err)
@@ -92,8 +92,8 @@ func TestBSSVConfigMigration(t *testing.T) {
 	}
 
 	for path, want := range map[string][]byte{
-		current: legacyData, defaultPath: defaultData, filepath.Join(profiles, "Farm.bssv"): data,
-		filepath.Join(profiles, "Farm (legacy 1).bssv"): legacyData,
+		current: legacyData, defaultPath: defaultData, filepath.Join(profiles, "Farm.bssf"): data,
+		filepath.Join(profiles, "Farm (legacy 1).bssf"): legacyData,
 		filepath.Join(profiles, "notes.json"):           []byte(`{"note":"keep"}`),
 		filepath.Join(dir, "Usage.json"):                []byte("{}"), filepath.Join(dir, "CraftingInventory.json"): []byte("{}"),
 	} {
@@ -109,16 +109,16 @@ func TestBSSVConfigMigration(t *testing.T) {
 	}
 	restarted := start()
 	if restarted.Watermark().Text != "Legacy current" {
-		t.Fatal("BSSV current was not restored")
+		t.Fatal("BSSF current was not restored")
 	}
 
-	// Старый EXE мог снова создать Current.json; текущий BSSV имеет приоритет.
+	// Старый EXE мог снова создать Current.json; текущий BSSF имеет приоритет.
 	legacyCurrent := filepath.Join(dir, "Current.json")
 	if err := os.WriteFile(legacyCurrent, data, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if got := start().Watermark().Text; got != "Legacy current" {
-		t.Fatalf("legacy duplicate replaced current BSSV: %s", got)
+		t.Fatalf("legacy duplicate replaced current BSSF: %s", got)
 	}
 	if got, err := os.ReadFile(legacyCurrent); err != nil || !bytes.Equal(got, data) {
 		t.Fatal("legacy duplicate was modified")
@@ -149,23 +149,23 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if name := session.ProfileName(); name != currentConfigName {
 		t.Fatalf("changed image profile name = %s", name)
 	}
-	if err := session.EditProfile("create", "Farm.bssv", ""); err != nil {
+	if err := session.EditProfile("create", "Farm.bssf", ""); err != nil {
 		t.Fatal(err)
 	}
 	if session.ProfileName() != currentConfigName || session.LibrarySnapshot().Pinned != "custom-1" {
 		t.Fatal("creating a profile changed the live HUD")
 	}
-	fresh, err := os.ReadFile(filepath.Join(dir, "Profiles", "Farm.bssv"))
+	fresh, err := os.ReadFile(filepath.Join(dir, "Profiles", "Farm.bssf"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg, err := decodeConfig(fresh); err != nil || cfg.Pinned != "Photon Bee" {
 		t.Fatalf("expected a fresh profile with Photon Bee, got %q: %v", cfg.Pinned, err)
 	}
-	if err := session.EditProfile("save", "Farm.bssv", ""); err != nil {
+	if err := session.EditProfile("save", "Farm.bssf", ""); err != nil {
 		t.Fatal(err)
 	}
-	if name := session.ProfileName(); name != "Farm.bssv" {
+	if name := session.ProfileName(); name != "Farm.bssf" {
 		t.Fatalf("saved profile name = %s", name)
 	}
 
@@ -195,7 +195,7 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if snapshot := session.LibrarySnapshot(); len(snapshot.Images) != 2 || snapshot.Pinned != "custom-1" || snapshot.Sticker != pixel {
 		t.Fatalf("migration lost library: %+v", snapshot)
 	}
-	if name := session.ProfileName(); name != "Farm.bssv" {
+	if name := session.ProfileName(); name != "Farm.bssf" {
 		t.Fatalf("restarted profile name = %s", name)
 	}
 	checkConfig := func(path string) []byte {
@@ -207,14 +207,14 @@ func TestSharedLibraryMigration(t *testing.T) {
 		return data
 	}
 	current := checkConfig(currentPath)
-	checkConfig(filepath.Join(dir, "Profiles", "Farm.bssv"))
+	checkConfig(filepath.Join(dir, "Profiles", "Farm.bssf"))
 	if err := session.UploadImage("Other.png", pixel); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(current, checkConfig(currentPath)) {
 		t.Fatal("unselected upload rewrote the current config")
 	}
-	if name := session.ProfileName(); name != "Farm.bssv" {
+	if name := session.ProfileName(); name != "Farm.bssf" {
 		t.Fatalf("unselected upload altered profile name = %s", name)
 	}
 	if _, err := session.UpdateHUD(HUDChange{Glow: new(true)}); err != nil {
@@ -226,16 +226,16 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if _, err := session.UpdateHUD(HUDChange{Glow: new(false)}); err != nil {
 		t.Fatal(err)
 	}
-	if name := session.ProfileName(); name != "Farm.bssv" {
+	if name := session.ProfileName(); name != "Farm.bssf" {
 		t.Fatalf("restored profile name = %s", name)
 	}
-	if err := session.EditProfile("rename", "Farm.bssv", "Red.bssv"); err != nil {
+	if err := session.EditProfile("rename", "Farm.bssf", "Red.bssf"); err != nil {
 		t.Fatal(err)
 	}
-	if name := session.ProfileName(); name != "Red.bssv" {
+	if name := session.ProfileName(); name != "Red.bssf" {
 		t.Fatalf("renamed profile name = %s", name)
 	}
-	if err := session.LoadProfile("Default.bssv"); err != nil {
+	if err := session.LoadProfile("Default.bssf"); err != nil {
 		t.Fatal(err)
 	}
 	if snapshot := session.LibrarySnapshot(); len(snapshot.Images) != 3 || snapshot.Sticker != photon {
@@ -244,7 +244,7 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if err := session.DeleteImage("custom-1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.LoadProfile("Red.bssv"); err != nil {
+	if err := session.LoadProfile("Red.bssf"); err != nil {
 		t.Fatal(err)
 	}
 	if snapshot := session.LibrarySnapshot(); len(snapshot.Images) != 2 || snapshot.Pinned != "Photon Bee" || snapshot.Sticker != photon {
@@ -258,13 +258,13 @@ func TestSharedLibraryMigration(t *testing.T) {
 	if name := session.ProfileName(); name != currentConfigName {
 		t.Fatalf("unavailable image profile name = %s", name)
 	}
-	if err := session.EditProfile("save", "Red.bssv", ""); err != nil {
+	if err := session.EditProfile("save", "Red.bssf", ""); err != nil {
 		t.Fatal(err)
 	}
-	if name := session.ProfileName(); name != "Red.bssv" {
+	if name := session.ProfileName(); name != "Red.bssf" {
 		t.Fatalf("resaved fallback profile name = %s", name)
 	}
-	if err := session.EditProfile("delete", "Red.bssv", ""); err != nil {
+	if err := session.EditProfile("delete", "Red.bssf", ""); err != nil {
 		t.Fatal(err)
 	}
 	if name := session.ProfileName(); name != currentConfigName {
@@ -327,7 +327,7 @@ func TestWatermarkSession(t *testing.T) {
 		}
 	}
 
-	initial, err := os.ReadFile(filepath.Join(profilesDir, "Default.bssv"))
+	initial, err := os.ReadFile(filepath.Join(profilesDir, "Default.bssf"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,41 +346,41 @@ func TestWatermarkSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	alternatePath := filepath.Join(profilesDir, "Other.bssv")
+	alternatePath := filepath.Join(profilesDir, "Other.bssf")
 	if err := os.WriteFile(alternatePath, alternateData, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.LoadProfile("../Other.bssv"); err == nil {
-		t.Fatalf("profile load ../Other.bssv: %v", err)
+	if err := session.LoadProfile("../Other.bssf"); err == nil {
+		t.Fatalf("profile load ../Other.bssf: %v", err)
 	}
-	if err := session.LoadProfile("Other.bssv"); err != nil ||
+	if err := session.LoadProfile("Other.bssf"); err != nil ||
 		session.Watermark().Text != "Other profile" || strings.Join(session.Watermark().Blocks, ",") != "clock,text" {
-		t.Fatalf("profile load Other.bssv: %v", err)
+		t.Fatalf("profile load Other.bssf: %v", err)
 	}
 	if panel := session.Watermark().BuffPanel; !panel.Enabled || !panel.RedBoost || !panel.Precision || !panel.ShowStacks || !panel.BearMorph || panel.Focus || panel.Stinger {
 		t.Fatalf("old Checklist selection not preserved: %+v", panel)
 	}
-	if err := session.EditProfile("create", "Farm.bssv", ""); err != nil {
-		t.Fatalf("profile create Farm.bssv: %v", err)
+	if err := session.EditProfile("create", "Farm.bssf", ""); err != nil {
+		t.Fatalf("profile create Farm.bssf: %v", err)
 	}
-	if err := session.EditProfile("create", "Farm.bssv", ""); err == nil {
-		t.Fatalf("profile create Farm.bssv: %v", err)
+	if err := session.EditProfile("create", "Farm.bssf", ""); err == nil {
+		t.Fatalf("profile create Farm.bssf: %v", err)
 	}
-	if err := session.EditProfile("rename", "Farm.bssv", "Other.bssv"); err == nil {
-		t.Fatalf("profile rename Farm.bssv: %v", err)
+	if err := session.EditProfile("rename", "Farm.bssf", "Other.bssf"); err == nil {
+		t.Fatalf("profile rename Farm.bssf: %v", err)
 	}
-	if err := session.EditProfile("rename", "Default.bssv", "Starter.bssv"); err != nil {
-		t.Fatalf("profile rename Default.bssv: %v", err)
+	if err := session.EditProfile("rename", "Default.bssf", "Starter.bssf"); err != nil {
+		t.Fatalf("profile rename Default.bssf: %v", err)
 	}
-	if err := session.EditProfile("save", "Starter.bssv", ""); err != nil {
-		t.Fatalf("profile save Starter.bssv: %v", err)
+	if err := session.EditProfile("save", "Starter.bssf", ""); err != nil {
+		t.Fatalf("profile save Starter.bssf: %v", err)
 	}
-	renamed, err := os.ReadFile(filepath.Join(profilesDir, "Starter.bssv"))
+	renamed, err := os.ReadFile(filepath.Join(profilesDir, "Starter.bssf"))
 	if err != nil || !strings.Contains(string(renamed), "Other profile") {
 		t.Fatalf("saved profile has wrong data: %v", err)
 	}
-	if err := session.EditProfile("delete", "Starter.bssv", ""); err != nil {
-		t.Fatalf("profile delete Starter.bssv: %v", err)
+	if err := session.EditProfile("delete", "Starter.bssf", ""); err != nil {
+		t.Fatalf("profile delete Starter.bssf: %v", err)
 	}
 	if !session.Watermark().Visible {
 		t.Fatal("watermark must start enabled")
@@ -464,8 +464,8 @@ func TestWatermarkSession(t *testing.T) {
 	if _, err := session.UpdateHUD(HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true, ShowStacks: true, HideMaxStacks: true, Focus: true, Precision: true, Stinger: true, BearMorph: true}}); err != nil {
 		t.Fatalf("White preset rejected: %v", err)
 	}
-	if err := session.EditProfile("save", "Farm.bssv", ""); err != nil {
-		t.Fatalf("profile save Farm.bssv: %v", err)
+	if err := session.EditProfile("save", "Farm.bssf", ""); err != nil {
+		t.Fatalf("profile save Farm.bssf: %v", err)
 	}
 	if _, err := session.UpdateHUD(HUDChange{Visible: new(false), Glow: new(true), Bottom: new(true), Scale: new(117), BSSStyle: new(true)}); err != nil {
 		t.Fatalf("save before restart: %v", err)
@@ -488,14 +488,14 @@ func TestWatermarkSession(t *testing.T) {
 	if _, err := session.UpdateHUD(HUDChange{BuffPanel: &appearance.BuffPanelSettings{Enabled: true, ShowStacks: false, HideMaxStacks: false, Focus: true, Precision: true, Stinger: false, BearMorph: false}}); err != nil || restarted.Watermark().BuffPanel.ShowStacks || restarted.Watermark().BuffPanel.HideMaxStacks || restarted.Watermark().BuffPanel.Stinger || restarted.Watermark().BuffPanel.BearMorph {
 		t.Fatalf("could not disable stack display: %v", err)
 	}
-	if err := session.LoadProfile("Farm.bssv"); err != nil || !restarted.Watermark().BuffPanel.ShowStacks || !restarted.Watermark().BuffPanel.HideMaxStacks || !restarted.Watermark().BuffPanel.Stinger || !restarted.Watermark().BuffPanel.BearMorph {
-		t.Fatalf("profile load Farm.bssv: %v", err)
+	if err := session.LoadProfile("Farm.bssf"); err != nil || !restarted.Watermark().BuffPanel.ShowStacks || !restarted.Watermark().BuffPanel.HideMaxStacks || !restarted.Watermark().BuffPanel.Stinger || !restarted.Watermark().BuffPanel.BearMorph {
+		t.Fatalf("profile load Farm.bssf: %v", err)
 	}
-	profile, err := os.ReadFile(filepath.Join(configDir, "Current.bssv"))
+	profile, err := os.ReadFile(filepath.Join(configDir, "Current.bssf"))
 	if err != nil || strings.Contains(string(profile), "data:image") || strings.Contains(string(profile), "visible") || strings.Contains(string(profile), "checklist") || !strings.Contains(string(profile), `"mode": "dynamic"`) {
 		t.Fatalf("invalid file separation: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(profilesDir, "Default.bssv")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(profilesDir, "Default.bssf")); !os.IsNotExist(err) {
 		t.Fatalf("default profile recreated after restart: %v", err)
 	}
 }

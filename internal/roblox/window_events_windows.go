@@ -9,7 +9,7 @@ import (
 	"time"
 	"unsafe"
 
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/winapi"
 )
 
 // WindowCheckInterval — запасная проверка на случай пропущенного уведомления.

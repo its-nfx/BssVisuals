@@ -1,7 +1,7 @@
 package overlay
 
 import (
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 	"testing"
 )
 

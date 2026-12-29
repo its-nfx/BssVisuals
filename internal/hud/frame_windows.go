@@ -6,7 +6,7 @@ import (
 	"image"
 	"unsafe"
 
-	"bssvisuals/internal/winapi"
+	"bssflow/internal/winapi"
 )
 
 // paintFrame передаёт композитору премультиплицированные BGRA-пиксели.

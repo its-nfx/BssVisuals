@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/appstate"
-	"bssvisuals/internal/crafting"
+	"bssflow/internal/appearance"
+	"bssflow/internal/appstate"
+	"bssflow/internal/crafting"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"

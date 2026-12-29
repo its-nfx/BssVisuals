@@ -30,7 +30,7 @@ func TestProfilesInfoExportImport(t *testing.T) {
 		return ProfileInfo{}, false
 	}
 
-	if err := session.EditProfile("create", "Farm.bssv", ""); err != nil {
+	if err := session.EditProfile("create", "Farm.bssf", ""); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(20 * time.Millisecond)
@@ -39,19 +39,19 @@ func TestProfilesInfoExportImport(t *testing.T) {
 	if !ok || !defaultItem.Active || defaultItem.Size <= 0 || defaultItem.Modified <= 0 {
 		t.Fatalf("default profile info = %+v, ok=%v, list=%+v", defaultItem, ok, list)
 	}
-	farmItem, ok := find(list, "Farm.bssv")
+	farmItem, ok := find(list, "Farm.bssf")
 	if !ok || farmItem.Active || farmItem.Modified < defaultItem.Modified || farmItem.Size <= 0 {
 		t.Fatalf("farm profile info = %+v, ok=%v, list=%+v", farmItem, ok, list)
 	}
 
-	exported, err := session.ExportProfile("Farm.bssv")
+	exported, err := session.ExportProfile("Farm.bssf")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := decodeConfig(exported); err != nil {
 		t.Fatalf("exported profile is invalid: %v", err)
 	}
-	for _, name := range []string{"../Farm.bssv", "Missing.bssv"} {
+	for _, name := range []string{"../Farm.bssf", "Missing.bssf"} {
 		if _, err := session.ExportProfile(name); err == nil {
 			t.Errorf("accepted invalid export %s", name)
 		}
@@ -73,26 +73,26 @@ func TestProfilesInfoExportImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := session.ImportProfile("Imported.bssv", importedData); err != nil {
+	if err := session.ImportProfile("Imported.bssf", importedData); err != nil {
 		t.Fatal(err)
 	}
-	got, err := os.ReadFile(filepath.Join(dir, "Profiles", "Imported.bssv"))
+	got, err := os.ReadFile(filepath.Join(dir, "Profiles", "Imported.bssf"))
 	if err != nil || string(got) != string(importedData) {
 		t.Fatalf("imported file = %s, err=%v", got, err)
 	}
 	if session.ProfileName() != defaultProfileName {
 		t.Fatalf("import changed active profile to %s", session.ProfileName())
 	}
-	importedItem, ok := find(info(), "Imported.bssv")
+	importedItem, ok := find(info(), "Imported.bssf")
 	if !ok || importedItem.Active || importedItem.Size != int64(len(importedData)) {
 		t.Fatalf("imported profile info = %+v, ok=%v", importedItem, ok)
 	}
-	for name, data := range map[string][]byte{"Imported.bssv": importedData, "Broken.bssv": []byte("not json"), "../Broken.bssv": importedData} {
+	for name, data := range map[string][]byte{"Imported.bssf": importedData, "Broken.bssf": []byte("not json"), "../Broken.bssf": importedData} {
 		if err := session.ImportProfile(name, data); err == nil {
 			t.Errorf("accepted invalid import %s", name)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "Profiles", "Broken.bssv")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "Profiles", "Broken.bssf")); !os.IsNotExist(err) {
 		t.Fatalf("invalid import created a file: %v", err)
 	}
 }

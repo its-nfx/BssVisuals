@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"bssvisuals/internal/appearance"
-	"bssvisuals/internal/appstate"
+	"bssflow/internal/appearance"
+	"bssflow/internal/appstate"
 	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/gesture"

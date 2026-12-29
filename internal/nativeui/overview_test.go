@@ -1,7 +1,7 @@
 package nativeui
 
 import (
-	"bssvisuals/internal/appearance"
+	"bssflow/internal/appearance"
 	"image"
 	"testing"
 	"time"
@@ -93,7 +93,7 @@ func TestOverviewPreviewControls(t *testing.T) {
 	gtx.Constraints = layout.Constraints{Max: image.Pt(992, 2000)}
 	saved := time.Unix(50, 0)
 	o.info.InventorySaved = func() time.Time { return saved }
-	profile := "Farm.bssv"
+	profile := "Farm.bssf"
 	o.info.ProfileName = func() string { return profile }
 	s.overview(gtx, true)
 	if o.inventorySaved != saved {
@@ -102,7 +102,7 @@ func TestOverviewPreviewControls(t *testing.T) {
 	if o.profileName != profile {
 		t.Fatal("Overview did not read the profile name")
 	}
-	profile = "Current.bssv"
+	profile = "Current.bssf"
 	gtx.Now = gtx.Now.Add(time.Second)
 	ops.Reset()
 	s.overview(gtx, true)

@@ -32,18 +32,22 @@ type openFileName struct {
 	ReservedValue, FlagsEx       uint32
 }
 
-// ChooseProfileFile открывает диалог выбора .bssv для импорта или экспорта.
+// ChooseProfileFile открывает диалог выбора .bssf для импорта или экспорта.
 // Пустая строка без ошибки означает, что пользователь закрыл диалог.
 func ChooseProfileFile(owner uintptr, save bool, defaultName string) (string, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	filter := append(syscall.StringToUTF16("BSS Visuals profiles (*.bssv)"), syscall.StringToUTF16("*.bssv")...)
+	pattern := "*.bssf"
+	if !save {
+		pattern += ";*.bssv"
+	}
+	filter := append(syscall.StringToUTF16("BssFlow profiles ("+pattern+")"), syscall.StringToUTF16(pattern)...)
 	filter = append(filter, 0)
 	file := make([]uint16, 32768)
 	if save && defaultName != "" {
 		copy(file, syscall.StringToUTF16(defaultName))
 	}
-	extension := syscall.StringToUTF16("bssv")
+	extension := syscall.StringToUTF16("bssf")
 	titleText := "Import profile"
 	flags := uint32(0x80000 | 0x1000 | 0x800 | 0x8)
 	if save {
