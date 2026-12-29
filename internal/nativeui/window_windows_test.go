@@ -17,8 +17,40 @@ import (
 func TestRightCtrlHeldOnConnect(t *testing.T) {
 	key := ctrlState{held: true}
 	for i, down := range []bool{true, true, false, true, true, true, false, true, false} {
-		if key.pressed(down) != (i == 3 || i == 7) {
+		if key.pressed(down, time.Now()) != (i == 3 || i == 7) {
 			t.Fatalf("unexpected toggle at sample %d", i)
+		}
+	}
+}
+
+func TestRightCtrlSpam(t *testing.T) {
+	start := time.Now()
+	k := ctrlState{resume: start.Add(200 * time.Millisecond)}
+	for i := range 19 {
+		if k.pressed(i%2 == 0, start.Add(time.Duration(i)*10*time.Millisecond)) {
+			t.Fatal("accepted repeated press during switch")
+		}
+	}
+	if k.pressed(true, start.Add(time.Second)) || k.pressed(false, start.Add(time.Second)) || !k.pressed(true, start.Add(time.Second)) {
+		t.Fatal("expected a fresh press after cooldown")
+	}
+}
+
+func TestRightCtrlFrameRecovery(t *testing.T) {
+	w := new(Window)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, c := range []context.Context{ctx, context.Background()} {
+		late := make(chan struct{})
+		w.returnToGame = late
+		if w.waitForFrame(c, late, time.Millisecond) || w.returnToGame != nil {
+			t.Fatal("pending switch left behind")
+		}
+		close(late)
+		next := make(chan struct{})
+		close(next)
+		if !w.waitForFrame(context.Background(), next, time.Second) {
+			t.Fatal("next switch blocked")
 		}
 	}
 }

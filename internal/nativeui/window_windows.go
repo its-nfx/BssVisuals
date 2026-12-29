@@ -23,7 +23,7 @@ type Window struct {
 	main         *app.Window
 	tester       *app.Window
 	hwnd         uintptr
-	returnToGame func()
+	returnToGame chan struct{}
 	testerHWND   uintptr
 	paired       bool
 	logo         []byte
@@ -67,17 +67,21 @@ func (w *Window) WatchRightCtrl(ctx context.Context, game uintptr) {
 		case <-ctx.Done():
 			return
 		case <-ticks.C:
-			if key.pressed(winapi.RightCtrlHeld()) && ctx.Err() == nil {
+			if key.pressed(winapi.RightCtrlHeld(), time.Now()) && ctx.Err() == nil {
 				w.toggleFocus(ctx, game)
+				key.resume = time.Now().Add(200 * time.Millisecond)
 			}
 		}
 	}
 }
 
-type ctrlState struct{ held bool }
+type ctrlState struct {
+	held   bool
+	resume time.Time
+}
 
-func (k *ctrlState) pressed(down bool) bool {
-	pressed := down && !k.held
+func (k *ctrlState) pressed(down bool, now time.Time) bool {
+	pressed := down && !k.held && !now.Before(k.resume)
 	k.held = down
 	return pressed
 }
@@ -96,16 +100,36 @@ func (w *Window) toggleFocus(ctx context.Context, game uintptr) {
 			main.Invalidate()
 		}
 	case hwnd:
-		// Последний ввод обрабатываем на потоке интерфейса до сворачивания.
+		// Gio только подтверждает сохранение ввода. Переключение остаётся
+		// в одном обработчике даже при нескольких быстрых нажатиях.
+		done := make(chan struct{})
 		w.mu.Lock()
-		w.returnToGame = func() {
-			if ctx.Err() == nil && winapi.SwitchFocus(hwnd, game) {
-				winapi.MinimizeInactive(hwnd)
-			}
-		}
+		w.returnToGame = done
 		w.mu.Unlock()
 		main.Invalidate()
+		if !w.waitForFrame(ctx, done, 500*time.Millisecond) {
+			return
+		}
+		if ctx.Err() == nil && winapi.SwitchFocus(hwnd, game) {
+			winapi.MinimizeInactive(hwnd)
+		}
 	}
+}
+
+func (w *Window) waitForFrame(ctx context.Context, done chan struct{}, timeout time.Duration) bool {
+	select {
+	case <-done:
+		return true
+	case <-ctx.Done():
+	case <-time.After(timeout):
+	}
+	// Опоздавший кадр не должен сворачивать окно после восстановления Sync.
+	w.mu.Lock()
+	if w.returnToGame == done {
+		w.returnToGame = nil
+	}
+	w.mu.Unlock()
+	return false
 }
 
 func (w *Window) openDebugPanelLocked() {
@@ -194,7 +218,7 @@ func (w *Window) run(window *app.Window) {
 			if action != 0 {
 				window.Perform(action)
 			} else if back != nil {
-				back()
+				close(back)
 			}
 		case app.DestroyEvent:
 			if event.Err != nil {
