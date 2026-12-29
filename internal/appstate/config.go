@@ -65,6 +65,7 @@ type savedConfig struct {
 	Pinned            string                 `json:"pinned"`
 	NextID            int                    `json:"nextImageId,omitempty"`
 	ActiveProfile     string                 `json:"activeProfile,omitempty"`
+	AutoSync          *bool                  `json:"autoSync,omitempty"`
 }
 
 func (s *Session) loadConfig() error {
@@ -105,6 +106,9 @@ func (s *Session) loadConfig() error {
 		return err
 	}
 	s.pinnedImage = config.Pinned
+	if !migrate && config.AutoSync != nil {
+		s.autoSyncOff = !*config.AutoSync
+	}
 	s.applyAppearance(config)
 	s.chooseSticker()
 	if migrate {
@@ -254,6 +258,7 @@ func (s *Session) saveProfile(path string) error {
 	config := s.snapshotConfig()
 	if path == s.currentPath() {
 		config.ActiveProfile = s.activeProfile
+		config.AutoSync = new(!s.autoSyncOff)
 	}
 	return writeProfile(path, config)
 }
@@ -304,6 +309,7 @@ func (s *Session) matchesProfile(name string) bool {
 		return false
 	}
 	config.ActiveProfile = ""
+	config.AutoSync = nil
 	config.Images = nil
 	config.NextID = 0
 	return reflect.DeepEqual(s.snapshotConfig(), config)

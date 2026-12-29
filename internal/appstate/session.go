@@ -29,6 +29,7 @@ type Session struct {
 	images           []LibraryImage
 	pinnedImage      string
 	activeProfile    string
+	autoSyncOff      bool
 	defaultSticker   string
 	nextImageID      int
 	configDir        string
@@ -37,6 +38,25 @@ type Session struct {
 	inventoryScanMu  sync.Mutex
 	usageMu          sync.Mutex
 	usage            map[string]uint64
+}
+
+// Auto Sync общий для всех профилей. Для старых настроек он включён.
+func (s *Session) AutoSync() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.autoSyncOff
+}
+
+func (s *Session) SetAutoSync(enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := s.autoSyncOff
+	s.autoSyncOff = !enabled
+	if err := s.saveConfig(); err != nil {
+		s.autoSyncOff = previous
+		return err
+	}
+	return nil
 }
 
 // New загружает локальные настройки и библиотеку без сетевого сервера.

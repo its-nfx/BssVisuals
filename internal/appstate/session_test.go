@@ -12,6 +12,28 @@ import (
 	"time"
 )
 
+func TestAutoSyncSetting(t *testing.T) {
+	dir := t.TempDir()
+	open := func() *Session { return New(100, nil, nil, dir, nil) }
+	s := open()
+	if !s.AutoSync() {
+		t.Fatal("not enabled on first launch")
+	}
+	if err := s.SetAutoSync(false); err != nil {
+		t.Fatal(err)
+	}
+	s = open()
+	if err := s.LoadProfile(defaultProfileName); err != nil {
+		t.Fatal(err)
+	}
+	if s.AutoSync() || s.ProfileName() != defaultProfileName || open().AutoSync() {
+		t.Fatal("profile changed global setting")
+	}
+	if err := s.SetAutoSync(true); err != nil || !open().AutoSync() {
+		t.Fatal("enable", err)
+	}
+}
+
 func TestBSSVConfigMigration(t *testing.T) {
 	dir := t.TempDir()
 	start := func() *Session {
