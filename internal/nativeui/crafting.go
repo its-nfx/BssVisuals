@@ -350,6 +350,9 @@ func (s *shell) updateCraft(gtx layout.Context) {
 			}
 			b.collapsed = false
 			e.calculate()
+			// Include и Exclude сразу показывают итоговое состояние ветки и расчёта.
+			b.motion = tween{}
+			e.resultMotion = tween{}
 			return
 		}
 		if b.click.Clicked(gtx) {

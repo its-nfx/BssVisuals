@@ -128,7 +128,7 @@ func TestCraftingNativeWorkflow(t *testing.T) {
 
 func TestCraftingExcludeToggle(t *testing.T) {
 	s := newShell(nil)
-	s.motion.enabled = false
+	s.motion = defaultMotionChoice()
 	s.selectTab(2)
 	e := &s.craftUI
 	e.init()
@@ -144,6 +144,9 @@ func TestCraftingExcludeToggle(t *testing.T) {
 	}
 	b.exclude.Click()
 	after := frame()
+	if s.motion.presence(gtx, &e.resultMotion, true) != 1 {
+		t.Fatal("Exclude animated the result")
+	}
 	if !e.result.Ingredients[2].Excluded || len(e.result.Ingredients[2].Children) != 0 || after >= before {
 		t.Fatalf("exclude failed: %d -> %d", before, after)
 	}
@@ -152,8 +155,12 @@ func TestCraftingExcludeToggle(t *testing.T) {
 	if !e.result.Ingredients[2].Excluded || e.result.Ingredients[2].Missing != 6 {
 		t.Fatal("amount change lost exclusion")
 	}
+	b.motion = tween{initialized: true}
 	b.exclude.Click()
 	restored := frame()
+	if s.motion.presence(gtx, &e.resultMotion, true) != 1 {
+		t.Fatal("Include animated the result")
+	}
 	if restored != before || len(e.result.Ingredients[2].Children) != 2 {
 		t.Fatal("include failed", restored)
 	}
