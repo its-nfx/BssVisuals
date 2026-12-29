@@ -10,6 +10,55 @@ import (
 	"time"
 )
 
+func TestAutoSyncLifecycle(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	c := &syncController{ctx: ctx, cancel: cancel, target: 1, state: appearance.RobloxSyncState{Status: appearance.SyncReady},
+		exists: func(h uintptr) bool { return h == 1 }, setStarted: func(int64) {}, runGame: func(ctx context.Context, _ uintptr, ready func()) { ready(); <-ctx.Done() }}
+	defer c.Close()
+	found, checked := true, true
+	c.setDetector(func(uintptr) (bool, bool) { return found, checked })
+	samples := func(n int, want string) {
+		t.Helper()
+		for range n {
+			c.pollAuto()
+		}
+		waitSyncStatus(t, c, want)
+	}
+	samples(1, appearance.SyncDetecting)
+	found = false
+	samples(3, appearance.SyncWaiting)
+	found = true
+	samples(2, appearance.SyncActive)
+	found = false
+	samples(18, appearance.SyncActive)
+	checked = false
+	samples(25, appearance.SyncActive)
+	checked = true
+	samples(5, appearance.SyncActive)
+	found = true
+	if err := c.SetEnabled(false); err != nil {
+		t.Fatal(err)
+	}
+	waitSyncStatus(t, c, appearance.SyncReady)
+	samples(30, appearance.SyncReady)
+	if !c.State().ToggleAvailable() {
+		t.Fatal("manual restart disabled")
+	}
+	found = false
+	samples(20, appearance.SyncWaiting)
+	found = true
+	samples(2, appearance.SyncActive)
+	found = false
+	samples(20, appearance.SyncWaiting)
+	c.setDetector(nil)
+	found = true
+	samples(20, appearance.SyncReady)
+	if err := c.SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	waitSyncStatus(t, c, appearance.SyncActive)
+}
+
 func TestRobloxSyncLifecycle(t *testing.T) {
 	var target atomic.Uintptr
 	var searches atomic.Int32

@@ -31,8 +31,10 @@ type gameConnection struct {
 }
 
 // syncController разделяет обнаруженное окно и фактически подключённую
-// игровую сессию. Только ручное включение запускает оверлеи.
+// игровую сессию. Ручной и автоматический запуск используют одну сессию.
 type syncController struct {
+	auto        autoDetection
+	detect      func(uintptr) (bool, bool)
 	mu          sync.Mutex
 	ctx         context.Context
 	cancel      context.CancelFunc
@@ -59,6 +61,7 @@ func newSyncController(find func() uintptr, exists func(uintptr) bool, runGame f
 		defer ticker.Stop()
 		for {
 			c.poll(time.Now())
+			c.pollAuto()
 			select {
 			case <-ctx.Done():
 				return
@@ -72,7 +75,71 @@ func newSyncController(find func() uintptr, exists func(uintptr) bool, runGame f
 func (c *syncController) State() appearance.RobloxSyncState {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.state
+	state := c.state
+	state.AutoSync = c.detect != nil
+	if state.AutoSync && state.Status == appearance.SyncReady && state.Message == "" {
+		switch {
+		case c.auto.paused:
+			state.Message = "Auto Sync paused until you rejoin BSS or sync manually."
+		case c.auto.misses > 0:
+			state.Status = appearance.SyncWaiting
+		default:
+			state.Status = appearance.SyncDetecting
+		}
+	}
+	return state
+}
+
+type autoDetection struct {
+	hits, misses int
+	paused       bool
+}
+
+func (c *syncController) setDetector(detect func(uintptr) (bool, bool)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.detect = detect
+	c.auto = autoDetection{}
+}
+
+func (c *syncController) pollAuto() {
+	c.mu.Lock()
+	detect, target, game := c.detect, c.target, c.game
+	if c.closed || detect == nil || target == 0 || (c.state.Status != appearance.SyncReady && c.state.Status != appearance.SyncActive) {
+		c.mu.Unlock()
+		return
+	}
+	c.mu.Unlock()
+	found, checked := detect(target)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed || c.detect == nil || c.target != target || c.game != game || (game != nil && game.ctx.Err() != nil) {
+		return
+	}
+	// Alt+Tab, сворачивание и ошибка захвата не означают выход из BSS.
+	if !checked {
+		c.auto.hits, c.auto.misses = 0, 0
+		return
+	}
+	if found {
+		c.auto.misses = 0
+		c.auto.hits++
+		if c.auto.hits >= 2 && game == nil && !c.auto.paused && c.state.Message == "" {
+			_ = c.setEnabledLocked(true)
+		}
+		return
+	}
+	c.auto.hits = 0
+	c.auto.misses++
+	// Короткие перекрытия плашек не должны прерывать текущую сессию.
+	const exitSamples = 10 * time.Second / searchInterval
+	if c.auto.misses >= int(exitSamples) {
+		c.auto.paused = false
+		c.state.Message = ""
+		if game != nil {
+			_ = c.setEnabledLocked(false)
+		}
+	}
 }
 
 func (c *syncController) poll(now time.Time) {
@@ -82,6 +149,7 @@ func (c *syncController) poll(now time.Time) {
 		return
 	}
 	if c.target != 0 && !c.exists(c.target) {
+		c.auto = autoDetection{}
 		c.target = 0
 		c.state = appearance.RobloxSyncState{Status: appearance.SyncNotDetected}
 		c.setStarted(0)
@@ -114,6 +182,7 @@ func (c *syncController) poll(now time.Time) {
 		return
 	}
 	c.target = target
+	c.auto = autoDetection{}
 	c.state = appearance.RobloxSyncState{Status: appearance.SyncNotDetected}
 	if target != 0 {
 		c.state.Status = appearance.SyncReady
@@ -123,6 +192,13 @@ func (c *syncController) poll(now time.Time) {
 func (c *syncController) SetEnabled(enabled bool) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.detect != nil && (enabled || c.state.Enabled()) {
+		c.auto = autoDetection{paused: !enabled}
+	}
+	return c.setEnabledLocked(enabled)
+}
+
+func (c *syncController) setEnabledLocked(enabled bool) error {
 	if c.closed {
 		return fmt.Errorf("BSS Visuals is closing.")
 	}
