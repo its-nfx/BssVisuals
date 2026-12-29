@@ -45,6 +45,7 @@ type OverviewInfo struct {
 	OpenDiscord      func() bool
 	ReadRobloxSync   func() appearance.RobloxSyncState
 	SetRobloxSync    func(bool) error
+	SetAutoSync      func(bool) error
 	Exit             func()
 }
 
@@ -70,6 +71,9 @@ type overviewState struct {
 	hudPreview                            bool
 	syncState                             appearance.RobloxSyncState
 	syncError                             string
+	autoError                             string
+	autoSwitch                            widget.Clickable
+	autoMotion                            tween
 	hudMotion                             tween
 	hudSwitch, previousUpdate, nextUpdate widget.Clickable
 	discordJoin                           widget.Clickable
@@ -109,6 +113,13 @@ func (s *shell) updateOverview(gtx layout.Context) {
 	if o.info.ReadRobloxSync != nil {
 		o.syncState = o.info.ReadRobloxSync()
 		o.hudPreview = o.syncState.Enabled()
+		if o.autoSwitch.Clicked(gtx) && s.selected == 4 && o.info.SetAutoSync != nil {
+			o.autoError = ""
+			if err := o.info.SetAutoSync(!o.syncState.AutoSync); err != nil {
+				o.autoError = "Could not save Auto Sync. Check the settings folder."
+			}
+			o.syncState = o.info.ReadRobloxSync()
+		}
 	}
 	for i := range o.shortcuts {
 		if o.shortcuts[i].click.Clicked(gtx) {
@@ -215,6 +226,15 @@ func (s *shell) hudControl(gtx layout.Context, interactive bool) layout.Dimensio
 		state := o.syncState
 		canToggle = state.ToggleAvailable()
 		switch state.Status {
+		case appearance.SyncDetecting, appearance.SyncWaiting:
+			connected = "Detecting game"
+			description = "Keep Roblox in front so Auto Sync can check Honey and Pollen."
+			if state.Status == appearance.SyncWaiting {
+				connected = "Waiting for BSS"
+				description = "Join Bee Swarm Simulator to connect automatically."
+			}
+			statusColor = rgb(0xf0cd73)
+			statusIcon = o.syncClock
 		case appearance.SyncReady:
 			connected = "Ready to Sync"
 			statusColor = rgb(0xf0cd73)

@@ -48,24 +48,31 @@ func (s *shell) pageFor(gtx layout.Context, index, section int, interactive bool
 			case 0:
 				return s.overview(gtx, interactive)
 			case 4:
-				if !interactive || s.openDebugPanel == nil {
+				if !interactive {
 					gtx = gtx.Disabled()
 				}
-				return s.panel(gtx, func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(s.autoSyncCard), gap(12),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						if s.openDebugPanel == nil {
+							gtx = gtx.Disabled()
+						}
+						return s.panel(gtx, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return s.label(gtx, "Debug Panel", 16, font.Bold, black.text)
+										}), gap(4),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return s.label(gtx, "Preview fonts and adjust interface animations in real time.", 13, font.Normal, black.muted)
+										}))
+								}), gap(16),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return s.label(gtx, "Debug Panel", 16, font.Bold, black.text)
-								}), gap(4),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return s.label(gtx, "Preview fonts and adjust interface animations in real time.", 13, font.Normal, black.muted)
+									return s.configsButton(gtx, &s.debugButton, icons.ActionOpenInNew, "Open Debug Panel", false)
 								}))
-						}), gap(16),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return s.configsButton(gtx, &s.debugButton, icons.ActionOpenInNew, "Open Debug Panel", false)
-						}))
-				})
+						})
+					}))
 			default:
 				return s.panel(gtx, func(gtx layout.Context) layout.Dimensions {
 					return s.label(gtx, "Coming soon", 14, font.Medium, black.muted)
@@ -73,6 +80,25 @@ func (s *shell) pageFor(gtx layout.Context, index, section int, interactive bool
 			}
 		}),
 	)
+}
+
+func (s *shell) autoSyncCard(gtx layout.Context) layout.Dimensions {
+	o := &s.overviewUI
+	if o.info.SetAutoSync == nil {
+		gtx = gtx.Disabled()
+	}
+	return s.panel(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return s.watermarkToggle(gtx, "Auto Sync", o.syncState.AutoSync, &o.autoSwitch, &o.autoMotion)
+			}), gap(4),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if o.autoError != "" {
+					return s.label(gtx, o.autoError, 13, font.Normal, rgb(0xd98282))
+				}
+				return s.label(gtx, "Connect automatically when Honey and Pollen appear in Bee Swarm Simulator.", 13, font.Normal, black.muted)
+			}))
+	})
 }
 
 func (s *shell) panel(gtx layout.Context, content layout.Widget) layout.Dimensions {

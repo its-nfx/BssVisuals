@@ -95,12 +95,27 @@ func run() {
 		defer stop()
 		return inventoryscan.Scan(scanCtx, target, configDir)
 	})
+	configureAuto := func(enabled bool) {
+		if enabled {
+			controller.setDetector(inventoryscan.DetectBSS)
+		} else {
+			controller.setDetector(nil)
+		}
+	}
 	nativeWindow := nativeui.NewWindow(hud.Logo(), nativeui.OverviewInfo{
+		SetAutoSync: func(enabled bool) error {
+			if err := settings.SetAutoSync(enabled); err != nil {
+				return err
+			}
+			configureAuto(enabled)
+			return nil
+		},
 		InventorySaved: settings.InventorySavedAt, ProfileName: settings.ProfileName, UsageCounts: settings.UsageCounts, RecordFeatureUse: settings.RecordFeatureUse,
 		OpenDiscord:    func() bool { return winapi.OpenBrowser("https://discord.gg/6cjdnH5Usc") },
 		ReadRobloxSync: controller.State, SetRobloxSync: controller.SetEnabled, Exit: settings.RequestExit,
 	}, settings)
 	controller.watchHotkey = nativeWindow.WatchRightCtrl
+	configureAuto(settings.AutoSync())
 	nativeWindow.Open()
 	select {
 	case <-trayExit:

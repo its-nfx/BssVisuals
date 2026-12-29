@@ -13,6 +13,9 @@ import (
 
 func TestMiscDebugPanel(t *testing.T) {
 	s := newShell(nil)
+	auto := true
+	s.overviewUI.info.ReadRobloxSync = func() appearance.RobloxSyncState { return appearance.RobloxSyncState{AutoSync: auto} }
+	s.overviewUI.info.SetAutoSync = func(enabled bool) error { auto = enabled; return nil }
 	opens := 0
 	s.openDebugPanel = func() { opens++ }
 	s.selectTab(4)
@@ -25,7 +28,12 @@ func TestMiscDebugPanel(t *testing.T) {
 			t.Fatalf("unexpected Misc size: %v", dims.Size)
 		}
 		s.debugButton.Click()
+		previous := auto
+		s.overviewUI.autoSwitch.Click()
 		s.update(gtx)
+		if auto == previous || s.overviewUI.syncState.AutoSync != auto {
+			t.Fatal("auto sync did not update")
+		}
 	}
 	s.selectTab(0)
 	s.debugButton.Click()
