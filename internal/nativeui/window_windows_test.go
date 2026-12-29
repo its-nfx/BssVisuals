@@ -88,28 +88,16 @@ func TestRightCtrlDesktop(t *testing.T) {
 		raiseWindow(game)
 	}
 	wait("game", func() bool { return winapi.ForegroundRoot() == game })
-	var quick quickSettings
-	defer quick.reset()
 	for range 3 {
-		w.toggleFocus(context.Background(), game, &quick)
+		w.toggleFocus(context.Background(), game)
 		wait("Gio", func() bool {
 			iconic, _, _ := winapi.IsIconic.Call(main)
 			return iconic == 0 && winapi.ForegroundRoot() == main
 		})
-		w.toggleFocus(context.Background(), game, &quick)
+		w.toggleFocus(context.Background(), game)
 		wait("back", func() bool {
 			iconic, _, _ := winapi.IsIconic.Call(main)
 			return iconic != 0 && winapi.ForegroundRoot() == game
 		})
-	}
-}
-
-func TestQuickSettingsScope(t *testing.T) {
-	q := quickSettings{hwnd: 10}
-	if !q.keep(10, 20, false) || !q.keep(20, 20, false) {
-		t.Fatal("clicking either window must keep the panel pinned")
-	}
-	if q.keep(30, 20, false) || q.keep(0, 20, false) || q.keep(20, 20, true) {
-		t.Fatal("panel must unpin outside the pair or when minimized")
 	}
 }
