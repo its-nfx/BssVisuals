@@ -33,6 +33,8 @@ type Window struct {
 	watermark    *appstate.Session
 }
 
+func playNotification() { winapi.MessageBeep.Call(0x40) }
+
 func NewWindow(logo []byte, overview OverviewInfo, watermark *appstate.Session) *Window {
 	return &Window{logo: logo, choice: defaultFontChoice(), motion: defaultMotionChoice(), overview: overview, watermark: watermark}
 }

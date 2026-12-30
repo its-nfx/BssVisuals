@@ -18,6 +18,7 @@ const (
 
 // Watermark — настройки плашки на текущий запуск.
 type Watermark struct {
+	Notifications     Notifications     `json:"notifications"`
 	BuffPanel         BuffPanelSettings `json:"buffPanel"`
 	WatermarkPosition HUDPosition       `json:"watermarkPosition"`
 	BuffPosition      HUDPosition       `json:"buffPosition"`

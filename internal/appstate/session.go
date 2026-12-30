@@ -66,8 +66,8 @@ func New(top int32, updates chan<- struct{}, builtins map[string]string, configD
 		configDir: configDir,
 		watermark: appearance.Watermark{
 			Visible: true, Text: appearance.WatermarkText, Top: top, Scale: 100,
-			BuffPanel: appearance.BuffPanelSettings{Precision: true},
-			Opacity:   100, BuffScale: 100, BuffOpacity: 100,
+			Notifications: appearance.DefaultNotifications(), BuffPanel: appearance.BuffPanelSettings{Precision: true},
+			Opacity: 100, BuffScale: 100, BuffOpacity: 100,
 			Font: appearance.FontInter, Accent: appearance.AccentHoney,
 			Blocks: appearance.DefaultBlocks(), Started: time.Now().UnixMilli(),
 		},
@@ -135,6 +135,7 @@ func (s *Session) Exit() <-chan struct{} { return s.exit }
 
 // HUDChange меняет только переданные поля. Видимость относится к текущему сеансу.
 type HUDChange struct {
+	Notifications     *appearance.Notifications
 	BuffPanel         *appearance.BuffPanelSettings
 	WatermarkPosition *appearance.HUDPosition
 	BuffPosition      *appearance.HUDPosition
@@ -159,6 +160,9 @@ func (s *Session) UpdateHUD(change HUDChange) (appearance.Watermark, error) {
 	}
 	if change == (HUDChange{}) {
 		return appearance.Watermark{}, fmt.Errorf("Invalid watermark setting")
+	}
+	if change.Notifications != nil && !change.Notifications.Valid() {
+		return appearance.Watermark{}, fmt.Errorf("Invalid notification settings")
 	}
 	if change.Text != nil {
 		text := strings.TrimSpace(*change.Text)
@@ -197,6 +201,9 @@ func (s *Session) UpdateHUD(change HUDChange) (appearance.Watermark, error) {
 	}
 	s.mu.Lock()
 	previous := s.watermark
+	if change.Notifications != nil {
+		s.watermark.Notifications = *change.Notifications
+	}
 	if change.BuffPanel != nil {
 		s.watermark.BuffPanel = *change.BuffPanel
 	}

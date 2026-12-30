@@ -604,7 +604,7 @@ func (s *shell) hudEditorPage(gtx layout.Context, interactive bool) layout.Dimen
 			return s.label(gtx, "HUD Editor", 24, font.Bold, black.text)
 		}), gap(14),
 		layout.Rigid(s.hudElementSelector), gap(12),
-		layout.Rigid(s.hudEditorColumns))
+		layout.Rigid(s.hudEditorColumns), gap(12), layout.Rigid(s.notificationPosition))
 }
 
 func (s *shell) hudElementSelector(gtx layout.Context) layout.Dimensions {

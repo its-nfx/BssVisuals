@@ -67,6 +67,7 @@ type shell struct {
 	close                      widget.Clickable
 	overviewUI                 overviewState
 	watermarkUI                watermarkEditor
+	notices                    notificationEditor
 	buffUI                     buffPanelEditor
 	hudUI                      hudEditor
 	miscUI                     generalEditor
@@ -176,6 +177,12 @@ func (s *shell) update(gtx layout.Context) system.Action {
 		s.updateHUDEditor(gtx)
 	} else {
 		s.finishHUDEditor(gtx)
+	}
+	if s.selected == 1 {
+		id := s.sections[1][s.sectionSelection[1]].id
+		if id == "visuals/notifications" || id == "visuals/hud" {
+			s.updateNotifications(gtx, id == "visuals/hud")
+		}
 	}
 	if s.selected == 1 && s.sections[1][s.sectionSelection[1]].id == "visuals/general" {
 		s.updateMiscPage(gtx)

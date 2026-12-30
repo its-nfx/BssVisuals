@@ -135,6 +135,8 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 	var lastRows [maxBuffRows]bool
 	var lastLeft int
 	var tracker starTracker
+	var notices notificationLayer
+	defer notices.close()
 	var lastTimers, lastStacks [maxBuffRows]int
 	var boostSamples [maxBuffRows]boostSample
 	var shown bool
@@ -147,7 +149,10 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 		}
 		pump()
 		state := settings()
-		panel := state.BuffPanel
+		panel := monitoredPanel(state)
+		if !state.Notifications.Enabled {
+			notices.reset()
+		}
 		selected := selectedBuffRows(panel)
 		var star starReading
 		var activeScorching bool
@@ -157,6 +162,7 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 		var readings [maxBuffRows]buffReading
 		var stacks [maxBuffRows]int
 		if !panel.Enabled || selected == ([maxBuffRows]bool{}) {
+			notices.reset()
 			if publish != nil {
 				publish(nil)
 			}
@@ -246,7 +252,15 @@ func RunPrecision(target uintptr, settings func() appearance.Watermark, stop <-c
 				boostSamples[i] = boostSample{}
 			}
 		}
-		included := visibleBuffRows(panel, timers)
+		if inGame && state.Notifications.Enabled {
+			notices.update(screen, rect, state.Notifications, timers, star.left, now)
+		} else {
+			notices.hide()
+		}
+		included := visibleBuffRows(state.BuffPanel, timers)
+		if !included[scorchingIndex] {
+			star = starReading{}
+		}
 		rows := 0
 		for _, visible := range included {
 			if visible {

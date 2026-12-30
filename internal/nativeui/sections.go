@@ -41,6 +41,7 @@ func newSections() [5][]sectionLink {
 			{id: "visuals/watermark", title: "Watermark", icon: newIcon(icons.ImagePhoto)},
 			{id: "visuals/buffs", title: "Buff Panel", icon: newIcon(icons.ActionTrackChanges)},
 			{id: "visuals/hud", title: "HUD Editor", icon: newIcon(icons.ActionSettingsOverscan)},
+			{id: "visuals/notifications", title: "Notifications", icon: newIcon(icons.SocialNotifications)},
 			{id: "visuals/general", title: "Misc", icon: newIcon(icons.ActionSettings)},
 		},
 		2: {

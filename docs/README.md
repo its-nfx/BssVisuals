@@ -71,6 +71,7 @@ Copyright (c) 2026 Nosopirkafx
 | Язык | Go 1.26+; проверено на Go 1.26.5 windows/amd64 |
 | Сборка | `CGO_ENABLED=0`, один `BssFlow.exe` |
 | UI | Нативное окно Gio, прямые вызовы Go и WebView2 Runtime для HUD |
+| Notifications | Предупреждения Precision, Red Boost, Focus и Scorching Star независимо от Buff Panel. Позиция задаётся в HUD Editor |
 | HUD | Watermark и Buff Panel рисуются в одном WebView2, выводятся отдельными topmost, click-through слоями; GDI Buff Panel сохранён на время тестирования |
 | Точка | нативное layered-окно `10×10`, жёлтая с чёрной обводкой |
 | Позиция HUD | Редактор X/Y на эталоне `1920×1080`, отдельные координаты для обеих панелей |

@@ -43,29 +43,30 @@ type savedBuffPanel struct {
 }
 
 type savedConfig struct {
-	BuffPanel         savedBuffPanel         `json:"buffPanel"`
-	WatermarkPosition appearance.HUDPosition `json:"watermarkPosition"`
-	BuffPosition      appearance.HUDPosition `json:"buffPosition"`
-	Version           int                    `json:"version"`
-	Text              string                 `json:"text"`
-	Top               int32                  `json:"top"`
-	Bottom            bool                   `json:"bottom"`
-	Scale             int                    `json:"scale"`
-	Opacity           int                    `json:"opacity"`
-	BuffScale         int                    `json:"buffScale"`
-	BuffOpacity       int                    `json:"buffOpacity"`
-	Font              string                 `json:"font"`
-	BSSStyle          bool                   `json:"bssStyle"`
-	Accent            string                 `json:"accent"`
-	Glow              bool                   `json:"glow"`
-	BoostMode         bool                   `json:"boostMode,omitempty"`
-	Precision         bool                   `json:"precision,omitempty"`
-	Blocks            []string               `json:"blocks"`
-	Images            []savedImage           `json:"images,omitempty"`
-	Pinned            string                 `json:"pinned"`
-	NextID            int                    `json:"nextImageId,omitempty"`
-	ActiveProfile     string                 `json:"activeProfile,omitempty"`
-	AutoSync          *bool                  `json:"autoSync,omitempty"`
+	Notifications     appearance.Notifications `json:"notifications"`
+	BuffPanel         savedBuffPanel           `json:"buffPanel"`
+	WatermarkPosition appearance.HUDPosition   `json:"watermarkPosition"`
+	BuffPosition      appearance.HUDPosition   `json:"buffPosition"`
+	Version           int                      `json:"version"`
+	Text              string                   `json:"text"`
+	Top               int32                    `json:"top"`
+	Bottom            bool                     `json:"bottom"`
+	Scale             int                      `json:"scale"`
+	Opacity           int                      `json:"opacity"`
+	BuffScale         int                      `json:"buffScale"`
+	BuffOpacity       int                      `json:"buffOpacity"`
+	Font              string                   `json:"font"`
+	BSSStyle          bool                     `json:"bssStyle"`
+	Accent            string                   `json:"accent"`
+	Glow              bool                     `json:"glow"`
+	BoostMode         bool                     `json:"boostMode,omitempty"`
+	Precision         bool                     `json:"precision,omitempty"`
+	Blocks            []string                 `json:"blocks"`
+	Images            []savedImage             `json:"images,omitempty"`
+	Pinned            string                   `json:"pinned"`
+	NextID            int                      `json:"nextImageId,omitempty"`
+	ActiveProfile     string                   `json:"activeProfile,omitempty"`
+	AutoSync          *bool                    `json:"autoSync,omitempty"`
 }
 
 func (s *Session) loadConfig() error {
@@ -198,12 +199,15 @@ func (s *Session) saveLibraryIndex() error {
 }
 
 func decodeConfig(data []byte) (savedConfig, error) {
-	config := savedConfig{Scale: 100, Opacity: 100, BuffScale: 100, BuffOpacity: 100}
+	config := savedConfig{Notifications: appearance.DefaultNotifications(), Scale: 100, Opacity: 100, BuffScale: 100, BuffOpacity: 100}
 	if err := json.Unmarshal(data, &config); err != nil {
 		return config, err
 	}
 	// Старые профили могли содержать удалённый блок задержки.
 	config.Blocks = slices.DeleteFunc(config.Blocks, func(kind string) bool { return kind == "latency" })
+	if !config.Notifications.Valid() {
+		return savedConfig{}, fmt.Errorf("Invalid notification settings")
+	}
 	switch config.BuffPanel.Mode {
 	case "":
 		config.BuffPanel.BuffPanelSettings = appearance.BuffPanelSettings{
@@ -243,6 +247,7 @@ func (s *Session) applyAppearance(config savedConfig) {
 	s.watermark.BSSStyle = config.BSSStyle
 	s.watermark.Accent = config.Accent
 	s.watermark.Glow = config.Glow
+	s.watermark.Notifications = config.Notifications
 	s.watermark.BuffPanel = config.BuffPanel.BuffPanelSettings
 	s.watermark.Blocks = config.Blocks
 }
@@ -276,7 +281,7 @@ func (s *Session) snapshotConfig() savedConfig {
 	return savedConfig{
 		Version: 1, WatermarkPosition: state.WatermarkPosition, BuffPosition: state.BuffPosition, Text: state.Text, Top: state.Top, Bottom: state.Bottom, Scale: state.Scale, Font: state.Font,
 		Opacity: state.Opacity, BuffScale: state.BuffScale, BuffOpacity: state.BuffOpacity,
-		BuffPanel: savedBuffPanel{BuffPanelSettings: state.BuffPanel, Mode: "dynamic"}, BSSStyle: state.BSSStyle, Accent: state.Accent, Glow: state.Glow, Blocks: state.Blocks,
+		Notifications: state.Notifications, BuffPanel: savedBuffPanel{BuffPanelSettings: state.BuffPanel, Mode: "dynamic"}, BSSStyle: state.BSSStyle, Accent: state.Accent, Glow: state.Glow, Blocks: state.Blocks,
 		Pinned: s.pinnedImage,
 	}
 }
