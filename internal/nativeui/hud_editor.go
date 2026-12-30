@@ -59,11 +59,17 @@ type hudEditor struct {
 	status   string
 	invalid  bool
 
-	watermarkTab, buffTab widget.Clickable
-	watermarkIcon         *widget.Icon
-	buffIcon              *widget.Icon
-	selectorMotion        [2]tween
-	selectorHover         [2]tween
+	noticeTab                  widget.Clickable
+	noticeIcon                 *widget.Icon
+	noticeScale, noticeOpacity hudSlider
+	noticeX, noticeY           widget.Editor
+	noticeDrag                 gesture.Drag
+	noticePreview              widget.Image
+	watermarkTab, buffTab      widget.Clickable
+	watermarkIcon              *widget.Icon
+	buffIcon                   *widget.Icon
+	selectorMotion             [3]tween
+	selectorHover              [3]tween
 
 	watermarkScale   hudSlider
 	watermarkOpacity hudSlider
@@ -72,7 +78,7 @@ type hudEditor struct {
 
 	watermarkX, watermarkY widget.Editor
 	buffX, buffY           widget.Editor
-	fieldFocus             [4]bool
+	fieldFocus             [6]bool
 
 	dragKey       string
 	dragOrigin    hudPoint
@@ -87,7 +93,7 @@ type hudEditor struct {
 	sceneWidth    float32
 	sceneHeight   float32
 
-	outlineFade    [2]tween
+	outlineFade    [3]tween
 	scaleDisplay   tween
 	opacityDisplay tween
 	xDisplay       tween
@@ -100,13 +106,14 @@ func newHUDEditor() hudEditor {
 		selected:      hudOverlayWatermark,
 		status:        hudPlacementDefault,
 		watermarkIcon: newIcon(icons.ImagePhoto),
+		noticeIcon:    newIcon(icons.SocialNotifications),
 		buffIcon:      newIcon(icons.MapsLayers),
 	}
 	hudSliderSet(&e.watermarkScale.value, 100, hudScaleMin, hudScaleMax)
 	hudSliderSet(&e.watermarkOpacity.value, 100, hudOpacityMin, hudOpacityMax)
 	hudSliderSet(&e.buffScale.value, 100, hudScaleMin, hudScaleMax)
 	hudSliderSet(&e.buffOpacity.value, 100, hudOpacityMin, hudOpacityMax)
-	for _, editor := range []*widget.Editor{&e.watermarkX, &e.watermarkY, &e.buffX, &e.buffY} {
+	for _, editor := range []*widget.Editor{&e.watermarkX, &e.watermarkY, &e.buffX, &e.buffY, &e.noticeX, &e.noticeY} {
 		editor.SingleLine = true
 		editor.Submit = true
 		editor.MaxLen = 4
@@ -115,12 +122,13 @@ func newHUDEditor() hudEditor {
 	return e
 }
 
-func (e *hudEditor) fields() [4]hudField {
-	return [4]hudField{
+func (e *hudEditor) fields() [6]hudField {
+	return [6]hudField{
 		{editor: &e.watermarkX, key: hudOverlayWatermark, xAxis: true},
 		{editor: &e.watermarkY, key: hudOverlayWatermark},
 		{editor: &e.buffX, key: hudOverlayBuff, xAxis: true},
 		{editor: &e.buffY, key: hudOverlayBuff},
+		{editor: &e.noticeX, key: hudOverlayNotice, xAxis: true}, {editor: &e.noticeY, key: hudOverlayNotice},
 	}
 }
 
@@ -128,6 +136,8 @@ func (e *hudEditor) overlayEnabled(key string) bool {
 	switch key {
 	case hudOverlayWatermark:
 		return e.state.Visible
+	case hudOverlayNotice:
+		return e.state.Notifications.Enabled
 	case hudOverlayBuff:
 		return e.state.BuffPanel.Enabled
 	default:
@@ -135,10 +145,12 @@ func (e *hudEditor) overlayEnabled(key string) bool {
 	}
 }
 
-func (e *hudEditor) orderedOverlays() [2]string {
-	order := [2]string{hudOverlayWatermark, hudOverlayBuff}
-	if !e.overlayEnabled(order[0]) && e.overlayEnabled(order[1]) {
-		order[0], order[1] = order[1], order[0]
+func (e *hudEditor) orderedOverlays() [3]string {
+	order := [3]string{hudOverlayWatermark, hudOverlayBuff, hudOverlayNotice}
+	for i := 1; i < len(order); i++ {
+		for j := i; j > 0 && e.overlayEnabled(order[j]) && !e.overlayEnabled(order[j-1]); j-- {
+			order[j-1], order[j] = order[j], order[j-1]
+		}
 	}
 	return order
 }
@@ -157,6 +169,9 @@ func (e *hudEditor) ensureSelection() {
 }
 
 func hudOverlayIndex(key string) int {
+	if key == hudOverlayNotice {
+		return 2
+	}
 	if key == hudOverlayBuff {
 		return 1
 	}
@@ -164,6 +179,10 @@ func hudOverlayIndex(key string) int {
 }
 
 func (e *hudEditor) sizeFor(key string) hudOverlaySize {
+	if key == hudOverlayNotice {
+		w, h := appearance.NoticeSize(hudSliderValue(e.noticeScale.value.Value, hudScaleMin, hudScaleMax))
+		return hudOverlaySize{W: w, H: h * 3}
+	}
 	if key == hudOverlayBuff {
 		return e.buffSize
 	}
@@ -204,6 +223,11 @@ func (s *shell) updateHUDEditor(gtx layout.Context) {
 		e.selected = hudOverlayWatermark
 		selectorChanged = true
 	}
+	if e.noticeTab.Clicked(gtx) && e.overlayEnabled(hudOverlayNotice) {
+		s.commitHUDCoordFields(gtx)
+		e.selected = hudOverlayNotice
+		selectorChanged = true
+	}
 	if e.buffTab.Clicked(gtx) && e.overlayEnabled(hudOverlayBuff) {
 		s.commitHUDCoordFields(gtx)
 		e.selected = hudOverlayBuff
@@ -214,11 +238,14 @@ func (s *shell) updateHUDEditor(gtx layout.Context) {
 	}
 	s.updateHUDSlider(gtx, &e.watermarkScale, "scale", e.state.Visible, e.state.Scale, hudScaleMin, hudScaleMax)
 	s.updateHUDSlider(gtx, &e.watermarkOpacity, "opacity", e.state.Visible, e.state.Opacity, hudOpacityMin, hudOpacityMax)
+	s.updateHUDSlider(gtx, &e.noticeScale, "noticeScale", e.state.Notifications.Enabled, e.state.Notifications.Scale, hudScaleMin, hudScaleMax)
+	s.updateHUDSlider(gtx, &e.noticeOpacity, "noticeOpacity", e.state.Notifications.Enabled, e.state.Notifications.Opacity, hudOpacityMin, hudOpacityMax)
 	s.updateHUDSlider(gtx, &e.buffScale, "buffScale", e.state.BuffPanel.Enabled, e.state.BuffScale, hudScaleMin, hudScaleMax)
 	s.updateHUDSlider(gtx, &e.buffOpacity, "buffOpacity", e.state.BuffPanel.Enabled, e.state.BuffOpacity, hudOpacityMin, hudOpacityMax)
 	e.buffSize = hudBuffOverlaySize(e.state.BuffPanel.Selection(), hudSliderValue(e.buffScale.value.Value, hudScaleMin, hudScaleMax))
 
 	s.hudHandleDrag(gtx, hudOverlayWatermark, &e.watermarkDrag)
+	s.hudHandleDrag(gtx, hudOverlayNotice, &e.noticeDrag)
 	s.hudHandleDrag(gtx, hudOverlayBuff, &e.buffDrag)
 	if e.sceneClick.Clicked(gtx) {
 		s.commitHUDCoordFields(gtx)
@@ -310,7 +337,7 @@ func (e *hudEditor) selectedFieldFocused() bool {
 func (s *shell) updateHUDOutlineMotion(gtx layout.Context) {
 	e := &s.hudUI
 	duration := s.motion.duration(s.motion.indicator)
-	for _, key := range [2]string{hudOverlayWatermark, hudOverlayBuff} {
+	for _, key := range [3]string{hudOverlayWatermark, hudOverlayBuff, hudOverlayNotice} {
 		target := float32(0)
 		if e.selected == key && e.overlayEnabled(key) {
 			target = 1
@@ -322,11 +349,13 @@ func (s *shell) updateHUDOutlineMotion(gtx layout.Context) {
 func (s *shell) updateHUDDisplayMotion(gtx layout.Context, switching bool) {
 	e := &s.hudUI
 	key := e.selected
-	if (key != hudOverlayWatermark && key != hudOverlayBuff) || !e.overlayEnabled(key) {
+	if !e.overlayEnabled(key) {
 		return
 	}
 	var scaleSlider, opacitySlider *hudSlider
-	if key == hudOverlayBuff {
+	if key == hudOverlayNotice {
+		scaleSlider, opacitySlider = &e.noticeScale, &e.noticeOpacity
+	} else if key == hudOverlayBuff {
 		scaleSlider, opacitySlider = &e.buffScale, &e.buffOpacity
 	} else {
 		scaleSlider, opacitySlider = &e.watermarkScale, &e.watermarkOpacity
@@ -368,6 +397,8 @@ func (s *shell) finishHUDEditor(gtx layout.Context) {
 	idle := layout.Context{}
 	s.updateHUDSlider(idle, &e.watermarkScale, "scale", e.state.Visible, e.state.Scale, hudScaleMin, hudScaleMax)
 	s.updateHUDSlider(idle, &e.watermarkOpacity, "opacity", e.state.Visible, e.state.Opacity, hudOpacityMin, hudOpacityMax)
+	s.updateHUDSlider(idle, &e.noticeScale, "noticeScale", e.state.Notifications.Enabled, e.state.Notifications.Scale, hudScaleMin, hudScaleMax)
+	s.updateHUDSlider(idle, &e.noticeOpacity, "noticeOpacity", e.state.Notifications.Enabled, e.state.Notifications.Opacity, hudOpacityMin, hudOpacityMax)
 	s.updateHUDSlider(idle, &e.buffScale, "buffScale", e.state.BuffPanel.Enabled, e.state.BuffScale, hudScaleMin, hudScaleMax)
 	s.updateHUDSlider(idle, &e.buffOpacity, "buffOpacity", e.state.BuffPanel.Enabled, e.state.BuffOpacity, hudOpacityMin, hudOpacityMax)
 	s.commitHUDCoordFields(gtx)
@@ -435,6 +466,14 @@ func (s *shell) updateHUDSlider(gtx layout.Context, slider *hudSlider, field str
 				change.Scale = &value
 			case "opacity":
 				change.Opacity = &value
+			case "noticeScale", "noticeOpacity":
+				n := e.state.Notifications
+				if field == "noticeScale" {
+					n.Scale = value
+				} else {
+					n.Opacity = value
+				}
+				change.Notifications = &n
 			case "buffScale":
 				change.BuffScale = &value
 			case "buffOpacity":
@@ -535,7 +574,7 @@ func parseHUDCoordinate(raw string, maximum int32) (int32, bool) {
 	return int32(value), true
 }
 
-func (s *shell) commitHUDCoordinates(key string, fields [4]hudField) {
+func (s *shell) commitHUDCoordinates(key string, fields [6]hudField) {
 	e := &s.hudUI
 	if e.dragKey != "" || !e.overlayEnabled(key) {
 		return
@@ -580,7 +619,11 @@ func (s *shell) saveHUDPosition(key string, point hudPoint) bool {
 	centerX := point.X == (appearance.HUDWidth-size.W)/2
 	pos := &appearance.HUDPosition{Custom: true, X: point.X, Y: point.Y, CenterX: centerX}
 	var change appstate.HUDChange
-	if key == hudOverlayBuff {
+	if key == hudOverlayNotice {
+		n := e.state.Notifications
+		n.Position = *pos
+		change.Notifications = &n
+	} else if key == hudOverlayBuff {
 		change.BuffPosition = pos
 	} else {
 		change.WatermarkPosition = pos
@@ -604,7 +647,7 @@ func (s *shell) hudEditorPage(gtx layout.Context, interactive bool) layout.Dimen
 			return s.label(gtx, "HUD Editor", 24, font.Bold, black.text)
 		}), gap(14),
 		layout.Rigid(s.hudElementSelector), gap(12),
-		layout.Rigid(s.hudEditorColumns), gap(12), layout.Rigid(s.notificationPosition))
+		layout.Rigid(s.hudEditorColumns))
 }
 
 func (s *shell) hudElementSelector(gtx layout.Context) layout.Dimensions {
@@ -618,6 +661,9 @@ func (s *shell) hudElementSelector(gtx layout.Context) layout.Dimensions {
 			button, label, icon := &e.watermarkTab, "Watermark", e.watermarkIcon
 			if key == hudOverlayBuff {
 				button, label, icon = &e.buffTab, "Buff Panel", e.buffIcon
+			}
+			if key == hudOverlayNotice {
+				button, label, icon = &e.noticeTab, "Notifications", e.noticeIcon
 			}
 			index := hudOverlayIndex(key)
 			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -758,7 +804,10 @@ func (s *shell) hudPositionControls(gtx layout.Context, key string) layout.Dimen
 	fields := e.fields()
 	var xEditor, yEditor *widget.Editor
 	var scaleSlider, opacitySlider *hudSlider
-	if key == hudOverlayBuff {
+	if key == hudOverlayNotice {
+		xEditor, yEditor = &e.noticeX, &e.noticeY
+		scaleSlider, opacitySlider = &e.noticeScale, &e.noticeOpacity
+	} else if key == hudOverlayBuff {
 		xEditor, yEditor = fields[2].editor, fields[3].editor
 		scaleSlider, opacitySlider = &e.buffScale, &e.buffOpacity
 	} else {

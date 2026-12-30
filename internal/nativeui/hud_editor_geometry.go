@@ -9,6 +9,7 @@ import (
 
 const (
 	hudOverlayWatermark = "watermarkPosition"
+	hudOverlayNotice    = "notificationPosition"
 	hudOverlayBuff      = "buffPosition"
 
 	hudCenterSnap              = 14
@@ -109,7 +110,12 @@ func hudClampPosition(value, limit int32) int32 {
 func resolvedHUDPosition(key string, state appearance.Watermark, size hudOverlaySize) hudPoint {
 	width, height := int32(appearance.HUDWidth), int32(appearance.HUDHeight)
 	var proposal appearance.HUDPosition
-	if key == hudOverlayBuff {
+	if key == hudOverlayNotice {
+		proposal = state.Notifications.Position
+		if !proposal.Custom {
+			proposal = appearance.HUDPosition{X: width - size.W - 16, Y: 120}
+		}
+	} else if key == hudOverlayBuff {
 		if state.BuffPosition.Custom {
 			proposal = state.BuffPosition
 		} else {

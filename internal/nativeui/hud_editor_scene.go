@@ -16,6 +16,7 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
+	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
 
@@ -196,6 +197,29 @@ func (s *shell) hudScene(gtx layout.Context) layout.Dimensions {
 				bfArea = e.dragOrigin
 			}
 			s.hudDragArea(gtx, hudOverlayBuff, bfArea, bfSize, sx, sy, &e.buffDrag)
+		}
+	}
+	if e.overlayEnabled(hudOverlayNotice) {
+		point := e.displayPoint(hudOverlayNotice)
+		bounds := e.sizeFor(hudOverlayNotice)
+		rect := hudSceneRect(sx, sy, float32(point.X), float32(point.Y), float32(bounds.W), float32(bounds.H))
+		if e.noticePreview.Src.Size().X == 0 {
+			e.noticePreview = widget.Image{Src: paint.NewImageOp(appearance.NoticeImage([]appearance.Notice{{Title: "Precision", Detail: "Expires in 5s"}, {Title: "Focus", Detail: "Expires in 4s"}, {Title: "Scorching Star", Detail: "5 tokens left"}})), Fit: widget.Fill}
+		}
+		offset := op.Offset(rect.Min).Push(gtx.Ops)
+		alpha := paint.PushOpacity(gtx.Ops, float32(hudSliderValue(e.noticeOpacity.value.Value, hudOpacityMin, hudOpacityMax))/100)
+		local := gtx
+		local.Constraints = layout.Exact(rect.Size())
+		e.noticePreview.Layout(local)
+		alpha.Pop()
+		offset.Pop()
+		invalid := !hudAllowedPosition(point.X, point.Y, bounds)
+		s.hudOverlayOutline(gtx, point, bounds, sx, sy, invalid, e.outlineFade[hudOverlayIndex(hudOverlayNotice)].value(gtx.Now))
+		if gtx.Source.Enabled() {
+			if e.dragKey == hudOverlayNotice {
+				point = e.dragOrigin
+			}
+			s.hudDragArea(gtx, hudOverlayNotice, point, bounds, sx, sy, &e.noticeDrag)
 		}
 	}
 	return layout.Dimensions{Size: size}

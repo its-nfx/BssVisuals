@@ -34,10 +34,25 @@ func TestNotificationsProfile(t *testing.T) {
 		t.Fatal("test duration")
 	}
 	s.openFeature(1, "visuals/hud")
-	e.positions[3].Click()
+	frame()
+	s.hudUI.noticeTab.Click()
+	frame()
+	if s.hudUI.selected != hudOverlayNotice {
+		t.Fatal("selector")
+	}
+	if s.saveHUDPosition(hudOverlayNotice, hudPoint{X: 400, Y: 60}) {
+		t.Fatal("protected area")
+	}
+	s.hudUI.noticeX.SetText("510")
+	s.hudUI.noticeY.SetText("321")
+	s.commitHUDCoordinates(hudOverlayNotice, s.hudUI.fields())
+	hudSliderSet(&s.hudUI.noticeScale.value, 125, hudScaleMin, hudScaleMax)
+	hudSliderSet(&s.hudUI.noticeOpacity.value, 70, hudOpacityMin, hudOpacityMax)
+	s.hudUI.noticeScale.dirty = true
+	s.hudUI.noticeOpacity.dirty = true
 	frame()
 	n := settings.Watermark().Notifications
-	if !n.Enabled || n.Sound || n.Seconds != 6 || n.Tokens != 4 || n.Position != noticePositions[3].pos {
+	if !n.Enabled || n.Sound || n.Seconds != 6 || n.Tokens != 4 || n.Position.X != 510 || n.Position.Y != 321 || n.Scale != 125 || n.Opacity != 70 {
 		t.Fatal(n)
 	}
 	if err := settings.EditProfile("create", "Alerts.bssf", ""); err != nil {
@@ -56,11 +71,8 @@ func TestNotificationsProfile(t *testing.T) {
 	if settings.Watermark().Notifications != n {
 		t.Fatal("profile mismatch")
 	}
-	for _, preset := range noticePositions {
-		x, y, ok := appearance.HUDPlacement(preset.pos, 1920, 1080, appearance.NoticeWidth, 3*appearance.NoticeHeight, 1648, 120)
-		if !ok {
-			t.Fatal(preset)
-		}
-		t.Log(preset.name, x, y)
+	size := s.hudUI.sizeFor(hudOverlayNotice)
+	if size.W != 320 || size.H != 225 {
+		t.Fatal(size)
 	}
 }

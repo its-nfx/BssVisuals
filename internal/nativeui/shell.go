@@ -180,8 +180,8 @@ func (s *shell) update(gtx layout.Context) system.Action {
 	}
 	if s.selected == 1 {
 		id := s.sections[1][s.sectionSelection[1]].id
-		if id == "visuals/notifications" || id == "visuals/hud" {
-			s.updateNotifications(gtx, id == "visuals/hud")
+		if id == "visuals/notifications" {
+			s.updateNotifications(gtx)
 		}
 	}
 	if s.selected == 1 && s.sections[1][s.sectionSelection[1]].id == "visuals/general" {

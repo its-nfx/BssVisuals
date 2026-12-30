@@ -7,6 +7,8 @@ import (
 	"bssflow/internal/roblox"
 	"bssflow/internal/winapi"
 	"fmt"
+	"golang.org/x/image/draw"
+	"image"
 	"syscall"
 	"time"
 	"unsafe"
@@ -28,12 +30,13 @@ func monitoredPanel(state appearance.Watermark) appearance.BuffPanelSettings {
 }
 
 type notificationLayer struct {
-	window   uintptr
-	until    []time.Time
-	fired    [4]bool
-	seen     [4]time.Time
-	cards    []appearance.Notice
-	position winapi.POINT
+	window         uintptr
+	until          []time.Time
+	fired          [4]bool
+	seen           [4]time.Time
+	cards          []appearance.Notice
+	position       winapi.POINT
+	scale, opacity int
 }
 
 func (l *notificationLayer) hide() {
@@ -111,21 +114,21 @@ func (l *notificationLayer) update(screen uintptr, r roblox.Rect, n appearance.N
 	if len(l.cards) == 0 {
 		return
 	}
-	const w = appearance.NoticeWidth
-	h := int32(len(l.cards) * appearance.NoticeHeight)
-	x, y, ok := appearance.HUDPlacement(n.Position, r.W, r.H, w, 3*appearance.NoticeHeight, r.W-w-16, 120)
+	w, row := appearance.NoticeSize(n.Scale)
+	h := int32(len(l.cards)) * row
+	x, y, ok := appearance.HUDPlacement(n.Position, r.W, r.H, w, 3*row, r.W-w-16, 120)
 	if !ok {
 		l.hide()
 		return
 	}
 	pos := winapi.POINT{X: r.X + x, Y: r.Y + y}
-	if !expired && len(fresh) == 0 && pos == l.position {
+	if !expired && len(fresh) == 0 && pos == l.position && n.Scale == l.scale && n.Opacity == l.opacity {
 		return
 	}
 	if l.window == 0 {
 		class, _ := syscall.UTF16PtrFromString(className)
 		instance, _, _ := winapi.GetModuleHandleW.Call(0)
-		l.window, _, _ = winapi.CreateWindowExW.Call(winapi.WS_EX_LAYERED|winapi.WS_EX_TRANSPARENT|winapi.WS_EX_TOPMOST|winapi.WS_EX_TOOLWINDOW|winapi.WS_EX_NOACTIVATE, uintptr(unsafe.Pointer(class)), 0, winapi.WS_POPUP, 0, 0, w, uintptr(h), 0, 0, instance, 0)
+		l.window, _, _ = winapi.CreateWindowExW.Call(winapi.WS_EX_LAYERED|winapi.WS_EX_TRANSPARENT|winapi.WS_EX_TOPMOST|winapi.WS_EX_TOOLWINDOW|winapi.WS_EX_NOACTIVATE, uintptr(unsafe.Pointer(class)), 0, winapi.WS_POPUP, 0, 0, uintptr(w), uintptr(h), 0, 0, instance, 0)
 		if l.window == 0 {
 			l.hide()
 			return
@@ -138,19 +141,25 @@ func (l *notificationLayer) update(screen uintptr, r roblox.Rect, n appearance.N
 	}
 	defer releaseSurface(dc, bmp, old)
 	img := appearance.NoticeImage(l.cards)
+	if n.Scale != 100 {
+		scaled := image.NewRGBA(image.Rect(0, 0, int(w), int(h)))
+		draw.CatmullRom.Scale(scaled, scaled.Bounds(), img, img.Bounds(), draw.Src, nil)
+		img = scaled
+	}
 	dst := unsafe.Slice((*byte)(bits), len(img.Pix))
 	for i := 0; i < len(dst); i += 4 {
 		dst[i], dst[i+1], dst[i+2], dst[i+3] = img.Pix[i+2], img.Pix[i+1], img.Pix[i], img.Pix[i+3]
 	}
 	size := winapi.SIZE{CX: w, CY: h}
 	src := winapi.POINT{}
-	blend := winapi.BLENDFUNCTION{BlendOp: winapi.AC_SRC_OVER, SourceConstantAlpha: 255, AlphaFormat: winapi.AC_SRC_ALPHA}
+	blend := winapi.BLENDFUNCTION{BlendOp: winapi.AC_SRC_OVER, SourceConstantAlpha: appearance.OpacityAlpha(n.Opacity), AlphaFormat: winapi.AC_SRC_ALPHA}
 	done, _, _ := winapi.UpdateLayeredWindow.Call(l.window, screen, uintptr(unsafe.Pointer(&pos)), uintptr(unsafe.Pointer(&size)), dc, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), winapi.ULW_ALPHA)
 	if done == 0 {
 		l.hide()
 		return
 	}
 	l.position = pos
+	l.scale, l.opacity = n.Scale, n.Opacity
 	winapi.ShowWindow.Call(l.window, winapi.SW_SHOWNOACTIVATE)
 	if first && n.Sound {
 		winapi.MessageBeep.Call(0x40)

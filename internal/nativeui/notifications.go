@@ -9,35 +9,25 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/paint"
 	"gioui.org/widget"
+	"image"
 	"time"
 )
 
 type notificationEditor struct {
-	state        appearance.Notifications
-	switches     [6]widget.Clickable
-	motions      [6]tween
-	steps        [4]widget.Clickable
-	positions    [6]widget.Clickable
-	test, expand widget.Clickable
-	collapsed    bool
-	preview      widget.Image
-	until        time.Time
-	status       string
+	state                         appearance.Notifications
+	switches                      [6]widget.Clickable
+	motions                       [6]tween
+	steps                         [4]widget.Clickable
+	previewSeconds, previewTokens int
+	previewStar                   bool
+	test, expand                  widget.Clickable
+	collapsed                     bool
+	preview                       widget.Image
+	until                         time.Time
+	status                        string
 }
 
-var noticePositions = [...]struct {
-	name string
-	pos  appearance.HUDPosition
-}{
-	{"Top left", appearance.HUDPosition{Custom: true, X: 348, Y: 120}},
-	{"Top center", appearance.HUDPosition{Custom: true, CenterX: true, X: 832, Y: 120}},
-	{"Top right", appearance.HUDPosition{}},
-	{"Bottom left", appearance.HUDPosition{Custom: true, X: 348, Y: 884}},
-	{"Bottom center", appearance.HUDPosition{Custom: true, CenterX: true, X: 832, Y: 740}},
-	{"Bottom right", appearance.HUDPosition{Custom: true, X: 1648, Y: 884}},
-}
-
-func (s *shell) updateNotifications(gtx layout.Context, hud bool) {
+func (s *shell) updateNotifications(gtx layout.Context) {
 	e := &s.notices
 	c := s.watermarkUI.connection
 	if c == nil {
@@ -45,36 +35,26 @@ func (s *shell) updateNotifications(gtx layout.Context, hud bool) {
 	}
 	e.state = c.Watermark().Notifications
 	n := e.state
-	if hud {
-		for i, v := range noticePositions {
-			if e.positions[i].Clicked(gtx) {
-				n.Position = v.pos
-			}
+	for i, p := range []*bool{&n.Enabled, &n.Sound, &n.Precision, &n.RedBoost, &n.Focus, &n.ScorchingStar} {
+		if e.switches[i].Clicked(gtx) {
+			*p = !*p
 		}
-	} else {
-		for i, p := range []*bool{&n.Enabled, &n.Sound, &n.Precision, &n.RedBoost, &n.Focus, &n.ScorchingStar} {
-			if e.switches[i].Clicked(gtx) {
-				*p = !*p
-			}
+	}
+	if e.expand.Clicked(gtx) {
+		e.collapsed = !e.collapsed
+	}
+	for i, p := range []*int{&n.Seconds, &n.Tokens} {
+		if e.steps[i*2].Clicked(gtx) {
+			*p--
 		}
-		if e.expand.Clicked(gtx) {
-			e.collapsed = !e.collapsed
+		if e.steps[i*2+1].Clicked(gtx) {
+			*p++
 		}
-		for i, p := range []*int{&n.Seconds, &n.Tokens} {
-			if e.steps[i*2].Clicked(gtx) {
-				*p--
-			}
-			if e.steps[i*2+1].Clicked(gtx) {
-				*p++
-			}
-		}
-		if e.test.Clicked(gtx) {
-			img := appearance.NoticeImage([]appearance.Notice{{Title: "Precision", Detail: fmt.Sprintf("Expires in %ds", n.Seconds)}})
-			e.preview = widget.Image{Src: paint.NewImageOp(img), Fit: widget.Contain}
-			e.until = gtx.Now.Add(appearance.NoticeDuration)
-			if n.Sound {
-				playNotification()
-			}
+	}
+	if e.test.Clicked(gtx) {
+		e.until = gtx.Now.Add(appearance.NoticeDuration)
+		if n.Sound {
+			playNotification()
 		}
 	}
 	if n != e.state {
@@ -88,25 +68,6 @@ func (s *shell) updateNotifications(gtx layout.Context, hud bool) {
 	}
 }
 
-func (s *shell) notificationPosition(gtx layout.Context) layout.Dimensions {
-	e := &s.notices
-	return s.panel(gtx, func(gtx layout.Context) layout.Dimensions {
-		children := []layout.FlexChild{layout.Rigid(func(g layout.Context) layout.Dimensions {
-			return s.label(g, "Notifications", 14, font.Bold, black.text)
-		})}
-		for i, v := range noticePositions {
-			children = append(children, layout.Flexed(1, func(g layout.Context) layout.Dimensions {
-				label := v.name
-				if e.state.Position == v.pos {
-					label = "✓ " + label
-				}
-				return s.watermarkButton(g, &e.positions[i], label, true)
-			}))
-		}
-		return layout.Flex{Alignment: layout.Middle, Gap: gtx.Dp(5)}.Layout(gtx, children...)
-	})
-}
-
 func (s *shell) notificationsPage(gtx layout.Context, interactive bool) layout.Dimensions {
 	if !interactive {
 		gtx = gtx.Disabled()
@@ -115,7 +76,15 @@ func (s *shell) notificationsPage(gtx layout.Context, interactive bool) layout.D
 	n := e.state
 	toggle := func(i int, label string, on bool) layout.FlexChild {
 		return layout.Rigid(func(g layout.Context) layout.Dimensions {
-			return s.watermarkToggle(g, label, on, &e.switches[i], &e.motions[i])
+			control := func(g layout.Context) layout.Dimensions {
+				return s.watermarkToggle(g, label, on, &e.switches[i], &e.motions[i])
+			}
+			if i < 2 {
+				return control(g)
+			}
+			return layout.Flex{Alignment: layout.Middle, Gap: g.Dp(10)}.Layout(g, layout.Rigid(func(g layout.Context) layout.Dimensions {
+				return s.buffIcon(g, []int{2, 0, 1, appearance.ScorchingIcon}[i-2], 18)
+			}), layout.Flexed(1, control))
 		})
 	}
 	step := func(i, value, limit int, unit string) layout.FlexChild {
@@ -137,37 +106,65 @@ func (s *shell) notificationsPage(gtx layout.Context, interactive bool) layout.D
 			})
 		}
 	}
-	return layout.Flex{Axis: layout.Vertical, Gap: gtx.Dp(14)}.Layout(gtx,
+
+	testing := gtx.Now.Before(e.until)
+	if testing {
+		gtx.Execute(op.InvalidateCmd{At: e.until})
+	}
+	if e.preview.Src.Size().X == 0 || e.previewSeconds != n.Seconds || e.previewStar != testing || e.previewTokens != n.Tokens {
+		sample := appearance.Notice{Title: "Precision", Detail: fmt.Sprintf("Expires in %ds", n.Seconds)}
+		if testing {
+			sample = appearance.Notice{Title: "Scorching Star", Detail: fmt.Sprintf("%d tokens left", n.Tokens)}
+		}
+		e.preview = widget.Image{Src: paint.NewImageOp(appearance.NoticeImage([]appearance.Notice{sample})), Fit: widget.Contain}
+		e.previewSeconds, e.previewStar, e.previewTokens = n.Seconds, testing, n.Tokens
+	}
+	preview := func(g layout.Context) layout.Dimensions {
+		size := image.Pt(g.Constraints.Max.X, g.Dp(120))
+		fillRounded(g, size, 8, rgb(0x101012))
+		g.Constraints = layout.Exact(size)
+		return layout.Center.Layout(g, func(g layout.Context) layout.Dimensions {
+			g.Constraints = layout.Exact(image.Pt(min(g.Constraints.Max.X, g.Dp(256)), g.Dp(60)))
+			return e.preview.Layout(g)
+		})
+	}
+	rows := []layout.FlexChild{layout.Rigid(func(g layout.Context) layout.Dimensions {
+		return e.expand.Layout(g, func(g layout.Context) layout.Dimensions {
+			symbol := "−"
+			if e.collapsed {
+				symbol = "+"
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(g, layout.Flexed(1, func(g layout.Context) layout.Dimensions { return s.cardHeading(g, "Buff expiry") }), layout.Rigid(func(g layout.Context) layout.Dimensions { return s.label(g, symbol, 18, font.Medium, black.muted) }))
+		})
+	})}
+	if !e.collapsed {
+		rows = append(rows, step(0, n.Seconds, 15, "sec"), toggle(2, "Precision", n.Precision), toggle(3, "Red Boost", n.RedBoost), toggle(4, "Focus", n.Focus))
+	}
+	return layout.Flex{Axis: layout.Vertical, Gap: gtx.Dp(12)}.Layout(gtx,
 		layout.Rigid(func(g layout.Context) layout.Dimensions {
 			return s.label(g, "Notifications", 24, font.Bold, black.text)
 		}),
 		layout.Rigid(func(g layout.Context) layout.Dimensions {
-			return watermarkColumns(g, card(toggle(0, "Enable notifications", n.Enabled), toggle(1, "Sound", n.Sound),
+			return watermarkColumns(g, card(toggle(0, "Enable notifications", n.Enabled)), card(toggle(1, "Sound", n.Sound)))
+		}),
+		layout.Rigid(func(g layout.Context) layout.Dimensions {
+			return watermarkColumns(g, card(
+				layout.Rigid(func(g layout.Context) layout.Dimensions { return s.cardHeading(g, "Preview") }),
+				layout.Rigid(preview),
 				layout.Rigid(func(g layout.Context) layout.Dimensions {
-					return s.label(g, "Works even with Buff Panel off. Change position in HUD Editor.", 13, font.Normal, black.muted)
+					label := "Test notification"
+					if testing {
+						label = "Playing test…"
+					}
+					g.Constraints.Min.X = g.Constraints.Max.X
+					return s.watermarkButton(g, &e.test, label, !testing)
 				}),
 				layout.Rigid(func(g layout.Context) layout.Dimensions {
-					return s.watermarkButton(g, &e.test, "Test notification", true)
-				}),
-				layout.Rigid(func(g layout.Context) layout.Dimensions {
-					if !g.Now.Before(e.until) {
-						return layout.Dimensions{}
-					}
-					g.Execute(op.InvalidateCmd{At: e.until})
-					g.Constraints.Min.X = 0
-					return e.preview.Layout(g)
-				})), func(g layout.Context) layout.Dimensions {
-				rows := []layout.FlexChild{layout.Rigid(func(g layout.Context) layout.Dimensions {
-					label := "Buff expiry   −"
-					if e.collapsed {
-						label = "Buff expiry   +"
-					}
-					return s.watermarkButton(g, &e.expand, label, true)
-				})}
-				if !e.collapsed {
-					rows = append(rows, step(0, n.Seconds, 15, "sec"), toggle(2, "Precision", n.Precision), toggle(3, "Red Boost", n.RedBoost), toggle(4, "Focus", n.Focus))
-				}
-				return layout.Flex{Axis: layout.Vertical, Gap: g.Dp(12)}.Layout(g, layout.Rigid(card(rows...)), layout.Rigid(card(toggle(5, "Scorching Star", n.ScorchingStar), step(1, n.Tokens, 30, "tokens"))))
-			})
-		}), layout.Rigid(func(g layout.Context) layout.Dimensions { return s.label(g, e.status, 12, font.Normal, black.muted) }))
+					return s.label(g, "Adjust position, size and opacity in HUD Editor.", 12, font.Normal, black.muted)
+				})),
+				func(g layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Vertical, Gap: g.Dp(12)}.Layout(g, layout.Rigid(card(rows...)), layout.Rigid(card(toggle(5, "Scorching Star", n.ScorchingStar), step(1, n.Tokens, 30, "tokens"))))
+				})
+		}),
+		layout.Rigid(func(g layout.Context) layout.Dimensions { return s.label(g, e.status, 12, font.Normal, black.muted) }))
 }

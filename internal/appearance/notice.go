@@ -19,6 +19,10 @@ const (
 
 type Notice struct{ Title, Detail string }
 
+func NoticeSize(scale int) (int32, int32) {
+	return int32((NoticeWidth*scale + 50) / 100), int32((NoticeHeight*scale + 50) / 100)
+}
+
 func NoticeImage(cards []Notice) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, NoticeWidth, len(cards)*NoticeHeight))
 	f, err := opentype.Parse(gobold.TTF)

@@ -277,7 +277,7 @@ func TestHUDEditorSelector(t *testing.T) {
 	if e.selected != hudOverlayBuff {
 		t.Fatalf("disabled Watermark did not hand selection to Buff Panel: %q", e.selected)
 	}
-	if got := e.orderedOverlays(); got != [2]string{hudOverlayBuff, hudOverlayWatermark} {
+	if got := e.orderedOverlays(); got != [3]string{hudOverlayBuff, hudOverlayWatermark, hudOverlayNotice} {
 		t.Fatalf("disabled Watermark order = %v", got)
 	}
 	e.watermarkTab.Click()
@@ -309,7 +309,7 @@ func TestHUDEditorSelector(t *testing.T) {
 	if e.selected != hudOverlayWatermark {
 		t.Fatalf("selection after re-enabling Watermark = %q", e.selected)
 	}
-	if got := e.orderedOverlays(); got != [2]string{hudOverlayWatermark, hudOverlayBuff} {
+	if got := e.orderedOverlays(); got != [3]string{hudOverlayWatermark, hudOverlayBuff, hudOverlayNotice} {
 		t.Fatalf("enabled/disabled order = %v", got)
 	}
 
@@ -324,7 +324,7 @@ func TestHUDEditorSelector(t *testing.T) {
 	if e.selected != "" {
 		t.Fatalf("both disabled selection = %q, want empty", e.selected)
 	}
-	if e.orderedOverlays() != [2]string{hudOverlayWatermark, hudOverlayBuff} {
+	if e.orderedOverlays() != [3]string{hudOverlayWatermark, hudOverlayBuff, hudOverlayNotice} {
 		t.Fatalf("both disabled order = %v", e.orderedOverlays())
 	}
 }
